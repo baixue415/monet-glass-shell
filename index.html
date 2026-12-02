@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monet Glass Shell · 原型</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-top">
+      <div class="brand" title="Monet Glass">
+        <svg viewBox="0 0 16 16" fill="none"><path d="M8 2.2l5.4 3.1v5.4L8 13.8 2.6 10.7V5.3L8 2.2z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.7" fill="currentColor"/></svg>
+      </div>
+      <button class="rail-item on" data-view="概览" title="概览">
+        <svg viewBox="0 0 16 16" fill="none"><rect x="2.4" y="2.4" width="4.6" height="4.6" rx="1.2" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="2.4" width="4.6" height="4.6" rx="1.2" stroke="currentColor" stroke-width="1.3"/><rect x="2.4" y="9" width="4.6" height="4.6" rx="1.2" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="9" width="4.6" height="4.6" rx="1.2" stroke="currentColor" stroke-width="1.3"/></svg>
+      </button>
+      <button class="rail-item" data-view="文档" title="文档">
+        <svg viewBox="0 0 16 16" fill="none"><path d="M3.6 2.6h5.2l3.6 3.6v7.2H3.6V2.6z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M8.6 2.8v3.6h3.6" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="rail-item" data-view="数据" title="数据看板">
+        <svg viewBox="0 0 16 16" fill="none"><path d="M3.2 13V8.4M8 13V3.4M12.8 13V6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+      <button class="rail-item" data-view="素材" title="素材库">
+        <svg viewBox="0 0 16 16" fill="none"><rect x="2.4" y="3.4" width="11.2" height="9.2" rx="1.6" stroke="currentColor" stroke-width="1.3"/><path d="M3.6 11.4l3.2-3 2.2 2 1.8-1.6 2 1.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="rail-item" data-view="自动化" title="自动化">
+        <svg viewBox="0 0 16 16" fill="none"><path d="M8.9 2.4L4.4 8.9h3.1l-1 4.7 4.5-6.6H7.8l1.1-4.6z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="rail-bottom">
+      <button class="rail-skin" id="openSettings" title="外观与皮肤（Ctrl + ,）">
+        <svg viewBox="0 0 16 16" fill="none"><path d="M5.7 3 L2.3 5.2 L2.3 7 L4.5 7 L4.5 13.1 L11.5 13.1 L11.5 7 L13.7 7 L13.7 5.2 L10.3 3" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>
+      </button>
+      <div class="avatar">林</div>
+    </div>
+  </aside>
+
+  <header class="tabbar">
+    <div class="dots"><i></i><i></i><i></i></div>
+    <nav class="tabs">
+      <button class="tab on">概览</button>
+      <button class="tab">数据看板</button>
+      <button class="tab">素材库</button>
+      <button class="tab add">
+        <svg viewBox="0 0 14 14" fill="none"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      </button>
+    </nav>
+    <div class="tools">
+      <button class="tool" title="搜索">
+        <svg viewBox="0 0 16 16" fill="none"><circle cx="6.8" cy="6.8" r="4.6" stroke="currentColor" stroke-width="1.3"/><path d="M10.4 10.4L13.6 13.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      </button>
+      <div class="avatar sm">林</div>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="greet">
+      <div class="date">周二 · 11 月 17 日</div>
+      <h1>下午好</h1>
+    </div>
+
+    <div class="cmd glass" data-solve="命令框">
+      <svg viewBox="0 0 16 16" fill="none"><circle cx="6.8" cy="6.8" r="4.6" stroke="currentColor" stroke-width="1.3"/><path d="M10.4 10.4L13.6 13.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <input id="cmdInput" autocomplete="off" spellcheck="false" placeholder="搜索模块、项目，或输入命令">
+      <kbd>Ctrl K</kbd>
+    </div>
+
+    <div class="grid" id="modGrid"></div>
+
+    <div class="recent glass" data-solve="最近打开">
+      <div class="label">最近打开</div>
+      <div class="row"><span class="rt">Q4 增长看板</span><span class="rm">12 分钟前</span></div>
+      <div class="row"><span class="rt">客户分层模型</span><span class="rm">昨天</span></div>
+      <div class="row"><span class="rt">素材库 · 秋季 campaign</span><span class="rm">3 天前</span></div>
+    </div>
+
+    <div class="hint" id="hintBar"></div>
+  </main>
+</div>
+
+<!-- ============ 设置：独立页面 ============ -->
+<div class="settings" id="settings" hidden>
+  <aside class="snav">
+    <div class="snav-title">偏好设置</div>
+    <button class="snav-item on">外观</button>
+    <button class="snav-item">壁纸</button>
+    <button class="snav-item">主题色</button>
+    <button class="snav-item">组件微调</button>
+    <button class="snav-item">皮肤包</button>
+    <button class="snav-item">高级与导入导出</button>
+    <div class="snav-grow"></div>
+    <button class="snav-back" id="closeSettings">
+      <svg viewBox="0 0 14 14" fill="none"><path d="M8.6 3L4.6 7l4 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      返回主界面
+    </button>
+  </aside>
+
+  <div class="sbody">
+    <div class="shead">
+      <div>
+        <h2>外观</h2>
+        <p>调参即时生效。所有改动会存为一个本地覆盖包，可随时导出或回滚。</p>
+      </div>
+      <div class="shead-act">
+        <button class="btn" id="exportBtn">导出覆盖包</button>
+        <button class="btn primary" id="resetBtn">恢复推荐值</button>
+      </div>
+    </div>
+
+    <div class="cols">
+      <div class="col-left">
+        <section>
+          <h3>壁纸</h3>
+          <div class="wallrow" id="wallRow"></div>
+        </section>
+
+        <section>
+          <h3>皮肤包</h3>
+          <div class="packlist" id="packList"></div>
+          <div class="coverlist" id="coverList"></div>
+          <div class="packfoot">
+            <button class="btn" id="packImport">导入 .pack</button>
+            <input type="file" id="packIn" accept=".pack,.json" hidden>
+          </div>
+          <p class="note">自上而下覆盖：上面的包只改它声明的槽，其余继承下面的。拖动可调整优先级。</p>
+        </section>
+
+        <section>
+          <h3>外观模式</h3>
+          <div class="modeseg" id="modeSeg"><i class="ind"></i>
+            <button data-mode="dark">深色</button>
+            <button data-mode="light">浅色</button>
+            <button data-mode="system">跟随系统</button>
+          </div>
+        </section>
+
+        <section>
+          <h3>预设</h3>
+          <div class="presets" id="presetRow"></div>
+        </section>
+
+        <section>
+          <div class="sec-h">
+            <h3>材质 · 全局</h3>
+            <label class="sw">
+              <input type="checkbox" id="autoMode" checked>
+              <i></i>
+              <span>自动补偿对比度</span>
+            </label>
+          </div>
+          <div class="sl" data-k="alpha">
+            <div class="sl-h"><span>不透明度</span><b id="vAlpha">78%</b></div>
+            <input type="range" min="0" max="100" value="78">
+          </div>
+          <div class="sl" data-k="blur">
+            <div class="sl-h"><span>高斯模糊</span><b id="vBlur">24 px</b></div>
+            <input type="range" min="0" max="100" value="24">
+          </div>
+          <div class="sl" data-k="radius">
+            <div class="sl-h"><span>圆角系数</span><b id="vRadius">1.0×</b></div>
+            <input type="range" min="0" max="200" value="100">
+          </div>
+          <div class="sl" data-k="shadow">
+            <div class="sl-h"><span>浮层阴影</span><b id="vShadow">柔</b></div>
+            <input type="range" min="0" max="2" value="1">
+          </div>
+        </section>
+
+        <section>
+          <h3>组件微调 · 覆盖全局值</h3>
+          <p class="note">只有「层」的透明度可单独覆盖；偏移在 0% 与 100% 两端自动归零。回到主界面按住 <b>空格</b> 可临时切到极简档对比。</p>
+          <div class="slots" id="slotTable"></div>
+        </section>
+
+        <div class="stub" id="pageStub" hidden>
+          <div class="stub-ic">
+            <svg viewBox="0 0 16 16" fill="none"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5" stroke="currentColor" stroke-width="1.3" stroke-dasharray="2.4 2.2"/></svg>
+          </div>
+          <h4 id="stubTitle">壁纸</h4>
+          <p id="stubDesc">这一页还没有实现。</p>
+          <p class="note" id="storeInfo"></p>
+        </div>
+      </div>
+
+      <div class="col-right">
+        <div class="pcard">
+          <h3>实时预览</h3>
+          <div class="mini" id="mini"></div>
+        </div>
+        <div class="pcard">
+          <h3>可读性检查 · 实测</h3>
+          <div class="aa" id="aaList"></div>
+          <div class="aafoot" id="aaFoot"></div>
+        </div>
+        <div class="pcard">
+          <h3>当前种子</h3>
+          <div class="modeseg" id="seedSeg" style="margin-bottom:10px;width:100%"><i class="ind"></i>
+            <button data-seed="ring" style="flex:1">整体色调</button>
+            <button data-seed="cluster" style="flex:1">主色簇</button>
+          </div>
+          <div class="seedgrid" id="seedGrid"></div>
+          <div class="seedrow"><i id="seedSw"></i><span id="seedHex">—</span><em id="seedHct"></em></div>
+          <div class="pal" id="palRow"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="mcu.iife.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "version": ".2",
+  "name": "高对比·低模糊",
+  "extends": "base.v1.2",
+  "slotBasis": "offset",
+  "mode": null,
+  "seedMode": null,
+  "manualSeed": null,
+  "params": {
+    "alpha": 0.92,
+    "blur": 6
+  },
+  "slots": {
+    "rail": -0.18,
+    "nav": 0.05,
+    "card": -0.06,
+    "list": -0.08
+  },
+  "seed": {
+    "rule": "from-wallpaper"
+  },
+  "_note": "示例包：把材质做得很实、模糊压到很低，适合低配机器或需要长时间阅读的场景。导入后在「皮肤包」里会排在软件包之上、我的覆盖之下。"
+}
