@@ -40,3 +40,31 @@
 | T7 | 硬编码 UI 清单与必要性判定 | 列出 CSS/JS 全部硬编码（颜色/圆角/阴影/几何/配置/文案/测试）；给判定矩阵（保留 / 应 token 化 / 应数据化 / 删除）；发现 shadow 死控件与 radius 局部覆盖 | done | docs/UI-AUDIT.md §4；EVIDENCE/20261219-T6-count-test.json；audit-test B/C/P |
 | T8 | 组件分类与交互联动矩阵 | 5 主类 + 复合内容项 + 19 蓝图；实例盘点（45 button / 13 input / 3 纯指针行 / 3 拖拽行）；输入机制×控件覆盖矩阵；状态→控件表示覆盖表；29 条操作联动逐行判定 | done | docs/UI-AUDIT.md §5–§6；EVIDENCE/20261219-T6-count-test.json |
 | T9 | 协议收口 | Q18–Q35 登记（4 列格式）；DECISIONS D9；protocol_check 通过；证据归档并提供审计脚本 | done | EVIDENCE/20261219-T6-protocol-check.txt、EVIDENCE/probes-20261219/ |
+
+---
+
+## 候选 backlog：v0.0.4 需求对齐（R1–R16，**未排期 / 未转 todo**）
+
+> 来源：`docs/REQ-ALIGNMENT-v0.0.4.md`（参考快照 `docs/refs/`）。用户 2026-12-19 决定「先只归档」：本节只登记，不构成承诺；选 A/B/C 层后再转正式任务并写验收证据。
+> 优先级图例：A = 模板可信前必须做；B = 作为高功能密度 Electron 模板建议做；C/N/A = 扩展位或不适用（理由见对齐文档 §3–§4）。
+
+| ID | 候选需求 | 层 | v0.0.4 依据 | 关联 Q | 状态 |
+|----|----------|----|-------------|--------|------|
+| R1 | 统一 schema / 校验 / 迁移：`MGS_DATA`、`.pack`、`STATE v1`、URL 参数共用 sanitize；非法值回退默认 | A | S1-6 / S2-4 / S3-3 | Q26–Q28, Q38 | backlog |
+| R2 | 状态归属登记表 + 空值语义规范（0/false/""/null/未知区分） | A | §3.5 / §3.6 / S2-1 / S2-2 | Q27, Q28 | backlog |
+| R3 | 稳定身份与选中保持：候选色卡只量化一次/缓存、点选后保持 `.on`、包/视图 id 稳定 | A | S2-3 | Q20 | backlog |
+| R4 | 反馈套件：Toast(含 Undo)、行内错误、ConfirmDialog、保存四态（已保存于 HH:mm/失败可重试），替换原生 alert | A | §4.1/§4.2/§4.7 / A6 / E3 / E4 | Q36, Q38 | backlog |
+| R5 | 状态块：Empty（筛选无结果=说明+清除 CTA）、Loading 骨架、Error+重试、禁用+原因、ErrorBoundary | A | §3.2/§3.4 / A2 / A4 / A5 | Q37 | backlog |
+| R6 | 焦点/键盘/读屏：设置页焦点陷阱+inert+归还；行/上传/拖拽键盘等价；range label；aria-live 播报保存/AA/Toast | A | §5.1/§5.4 / H1/H2/H5/H7 | Q24, Q39 | backlog |
+| R7 | 触控热区 ≥44px + 无 hover 降级（pointer:coarse 生效，不带坏桌面观感） | A–B | §5.4 / H3 | Q39 | backlog |
+| R8 | 设计令牌补齐：radius/shadow 真消费；字号阶/间距/密度/z/动效；prefers-reduced-motion 降级 | A | §6.2 / S2-7 / H6 / J4 | Q18, Q19, Q32, Q33 | backlog |
+| R9 | 视图 URL 路由 + 历史：`?view=` 白名单、pushState/popstate、复制视图链接 | B | §5.2 / G1 / G6 / 标准 9 | Q40 | backlog |
+| R10 | 跨标签同步 + 恢复提示（storage/BroadcastChannel；已恢复横幅保留/丢弃） | B | §5.2 / G2 / G3 | Q41 | backlog |
+| R11 | 导入预检/差异预览、导出可靠文件下载与失败兜底、快捷键帮助 `?` | B | §4.3 / E8 / E9 / H2 | Q26, Q36 | backlog |
+| R12 | 文案字典（i18n-ready）+ 语言/密度/无障碍偏好补全 | B | §5.4 / H8 / J1 | Q42 | backlog |
+| R13 | 命令面板升级：命令框从过滤→可执行命令（切视图/预设/导出/设置），带反馈 | B–C | §1 L3 / §6.1 | — | backlog |
+| R14 | 状态实验室 + 故障注入（开发页切空/载/错/无权限/部分成功；`?fault=storage/url/pack/data`） | B（可选） | S3-7 / S3-8 | Q31 | backlog |
+| R15 | 外观调参撤销/重做（连续试探→随时反悔；预设/滑杆/槽/色卡入撤销栈，原子回滚） | B（可选，大） | §4.3 / §9 | Q36 | backlog |
+| R16 | 测试分层：框架不变量（数据无关）vs demo 快照（读 `demo-data.js` 生成期望） | A | S3-9 / §6.4 | Q31 | backlog |
+
+> 范围变更记录：2026-12-19 新增本节（仅候选登记，不改动 T1–T9 承诺与状态；不排期）；用户选择「先只归档 + 写候选 backlog + 复制原文到 docs/refs」。

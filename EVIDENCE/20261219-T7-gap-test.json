@@ -1,0 +1,86 @@
+{
+ "filterEmpty": {
+  "visibleCards": 0,
+  "gridHeight": 0,
+  "hasNoResultCopy": false,
+  "clearCta": false,
+  "results": 13,
+  "mainTextSample": "周二 · 11 月 17 日\n下午好\nCtrl K\n最近打开\nQ4 增长看板\n12 分钟前\n客户分层模型\n昨天\n素材库 · 秋季 campaign\n3 天前"
+ },
+ "saveFailure": {
+  "thrown": null,
+  "stateAlpha": 0.42,
+  "label": "42%",
+  "alerts": 0,
+  "hint": "深色  ·  alpha 42%  ·  blur 24px  ·  radius 1.0×  ·  裸文字 1 个  ·  自动补偿 0 个  ·  最低 4.5:1",
+  "anyErrorUi": false,
+  "hasToastNode": false
+ },
+ "a11y": {
+  "interactiveVisible": 63,
+  "under44": 40,
+  "smallBy": {
+   "rail-item": 5,
+   "rail-skin": 1,
+   "tab": 3,
+   "tool": 1,
+   "INPUT": 11,
+   "snav-item": 6,
+   "snav-back": 1,
+   "btn": 3,
+   "pack": 3,
+   "clr": 1,
+   "on": 2,
+   "BUTTON": 3
+  },
+  "rangeTotal": 9,
+  "rangeWithLabelOrAria": 0,
+  "ariaLiveCount": 0,
+  "roleCount": 0,
+  "iconBtnsWithoutAriaLabel": [
+   "rail-item on|title=概览",
+   "rail-item|title=文档",
+   "rail-item|title=数据看板",
+   "rail-item|title=素材库",
+   "rail-item|title=自动化",
+   "rail-skin|title=外观与皮肤（Ctrl + ,）",
+   "tool|title=搜索"
+  ],
+  "labelCount": 2,
+  "htmlLang": "zh-CN",
+  "settingsRole": null,
+  "settingsAriaModal": null
+ },
+ "focusRestore": {
+  "focusMovedInsideOnOpen": false,
+  "activeAfterClose": "openSettings"
+ },
+ "feedbackStatic": {
+  "alertCalls": 6,
+  "confirmCalls": 0,
+  "toastOrLive": 0,
+  "undoOrHistory": 0,
+  "storageListeners": 0,
+  "copyStringsChinese": 2436,
+  "reducedMotion": 0,
+  "stateBlockOrEmpty": 0
+ },
+ "shareView": {
+  "before": "http://127.0.0.1:62783/shell.html",
+  "afterClick": {
+   "href": "http://127.0.0.1:62783/shell.html",
+   "view": "数据"
+  },
+  "urlChanged": false,
+  "lsHasView": "数据"
+ },
+ "lsPayloadSize": 202,
+ "hashEstimate": 628,
+ "destructive": {
+  "before": 1,
+  "afterReset": 0.78,
+  "alerts": 0,
+  "confirms": 0,
+  "undoAffordance": false
+ }
+}

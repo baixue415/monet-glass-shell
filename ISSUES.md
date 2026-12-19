@@ -39,3 +39,10 @@
 | Q33 | 文档↔实现 4 处出入：不变量 1 未写条件（auto 关/bare 不可达）；「实测」为模型值（未建模 `saturate(1.08)`）；「图标必须绝对指令」被 `ICONS.list/chart/sliders/doc` 相对 `h/l` 正常渲染反驳；README 包字段表缺 `manualSeed` | open | 详见 docs/UI-AUDIT.md §2-F（P2） |
 | Q34 | 按住空格丢 keyup（失焦/切窗）无 `blur/visibilitychange` 复位：`body.comparing` 持续 true、S.params 卡在极简档（alpha=1）而滑块仍显示 78%；再打开设置仍卡住 | open | 反例：EVIDENCE/20261219-T6-audit-extra-test.json · spaceLostKeyup（P2） |
 | Q35 | 混合档（α=4%：11 bare + 2 glass）唯一失败为 bare「最近打开」3.94:1，脚注却写「1 个控件即使抬到 100% 仍不达标，已按最接近方案输出」（bare 无 alpha 可抬，文案错位） | open | 反例：audit-mini · mixedFoot（P3） |
+| Q36 | 反馈手段单一 + 破坏性不可逆：原生 alert 6 处、confirm 0、Toast/Undo 0；「恢复推荐值」把 alpha 1→0.78 直接执行无确认无撤销；导入立即生效无预检/差异预览；导出仅剪贴板+alert | open | v0.0.4 §4/§6.1/S1-2/S1-5；EVIDENCE/20261219-T7-gap-test.json · destructive / feedbackStatic（P1） |
+| Q37 | 空/载/错状态缺失：命令过滤无匹配 → 可见卡 0、网格高 0、无「无结果」说明/无清除 CTA，但 results 仍 13；无骨架/加载/错误区块/ErrorBoundary；空 mods 视图空白（Q28）；上传失败仅 alert | open | v0.0.4 §3.2/§3.4/S3-7；T7-gap-test · filterEmpty（P1） |
+| Q38 | 保存状态不可观测 + 静默失败 + URL 整包：patch setItem/replaceState 抛错后 setUser 仍显示 42%、无失败提示/无重试（0 提示）；无保存时间线/脏态；`stateToHash` 把整个状态含 custom 包定义塞进 URL（无白名单/长度上限，小包估 628 字符，file:// 实测 hashLen 383 起步） | open | v0.0.4 §3.5/§4.7/§5.5/S3-3；T7-gap-test · saveFailure / hashEstimate（P1） |
+| Q39 | 键盘焦点/读屏/触控不达标：设置页打开焦点不进入层内且无 role/aria-modal/inert；63 个可见交互 40 个 <44px（tab 28 / rail-item 36 / btn 30 / switch 30×17）；9 个 range 0 个 label/aria；aria-live 0、role 0；引用 prefers-reduced-motion 0 次；图标按钮仅 title | open | v0.0.4 §5.1/§5.4/H1–H6；T7-gap-test · a11y / focusRestore（P1；键盘部分见 Q24） |
+| Q40 | 视图状态不可分享/不可后退：点标签切到「数据」后 URL 不变（仅 localStorage 有 view，reload 可恢复但复制链接/新窗口带不过去）；无 popstate/路由/deep link，无浏览器前进后退 | open | v0.0.4 §5.2 G1/G6/判断标准 9；T7-gap-test · shareView（P2） |
+| Q41 | 多标签无同步 + 无恢复提示：无 storage/BroadcastChannel 监听，双开同页后写覆盖前写无提示；无崩溃/刷新恢复横幅与「已恢复」告知 | open | v0.0.4 §5.2 G2/G3；T7-gap-test · feedbackStatic.storageListeners=0 + 代码（P2） |
+| Q42 | i18n 与组件契约基座缺位：app.js 内 2436 个中文字符硬编码（无文案字典），html lang 固定 zh-CN；无组件 API/状态适用性/稳定测试 ID 契约；设计令牌缺字号/间距/密度/z/动效（仅颜色/部分圆角阴影，且 Q18/Q19/Q32/Q33） | open | v0.0.4 §6.2/S2-5/S2-7/H8；T7-gap-test · feedbackStatic / a11y（P2） |
