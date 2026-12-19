@@ -5,6 +5,67 @@
 
 ---
 
+## 2026-12-19 · 阶段二：隐式不变量 / 硬编码 / 组件分类 / 联动审计（只读）
+
+- 新增 `docs/UI-AUDIT.md`：54 条隐式不变量（成立 25 / 条件 10 / 反例 18 / 未证 1）、硬编码判定矩阵、5 主类组件分类（19 蓝图 / 实例盘点）、29 行联动矩阵
+- 新登记 Q18–Q35（全部 open，待拍板修复）：shadow 死控件、radius 局部覆盖、候选色卡重算漂移、seedSeg 缺 manual 态、预设高亮漏 shadow、过滤×resize 结果陈旧、遮罩无隔离、层序破坏契约、导入包枚举/量程未校验、URL/存档未净化（P0 启动崩溃/NaN 假对比度）、数据层非原子、浅色 aafoot 对比度 2.12:1、上传壁纸不持久化、smoke 耦合演示数据、配置重复/死资产、文档 4 处不一致、比较态丢 keyup、混合档脚注错位
+- 证据：`EVIDENCE/20261219-T6-audit*-test.json`、`20261219-T6-count-test.json`、`20261219-T6-shot-*.png`、`probes-20261219/`；未改动源码与 `shell.html`｜依据：Q18–Q35 / T6–T9
+
+---
+
+## v0.0.2 · 2026-12-19 · debug 修复 + 端到端回归 + 可替换数据层
+
+点开就坏、刷新就丢、裸文字崩、空格被吞的一轮修补；同时把演示内容收进数据层，并补上「一条命令能复跑」的回归。
+（问题编号对应 `ISSUES.md`，证据在 `EVIDENCE/`，取舍见 `DECISIONS.md`。）
+
+### Fixed（P0）
+- **刷新不恢复 + 启动即清空存档**（Q1）：`loadState()` 定义后从未调用；且 `boot()` 经 `buildModules()→renderView()` 先跑了 `saveState()`，把空的 user 层写回存储。
+  → `boot` 首步 `loadState()`，`renderView()` 不再落盘（落盘只在用户操作入口）；`S.auto` 一并入库（Q9）。
+- **不透明度 0（裸文字）抛 TypeError 中断 `apply()`**（Q2）：`renderMini()` 对 `solveBare` 返回的 `G:null` 调 `rgba()`。
+  → 裸文字时迷你预览与卡片按透明画；实测 13 项结果、12 个 `.bare-el`、0 异常。
+
+### Fixed（P1）
+- **从裸文字切回玻璃后卡片边框永久透明**（Q3）：bare 分支写了 inline `borderColor:transparent` 不复位 → 玻璃分支清空 inline，让 `var(--line)` 接管。
+- **命令框打不出空格**（Q4）：全局空格监听（按住看极简档）没排除输入焦点 → INPUT/TEXTAREA/SELECT/contenteditable 放行；非输入焦点仍可按住对比。
+- **手选色卡 / 点预设 / 切取色策略不落盘**（Q5）：三入口补 `saveState()`。
+- **恢复推荐值后调色板停在旧手选种子**（Q6）：`clearUser()` 先 `buildPal` 后 `syncAll` 顺序反了 → 抽出 `syncSnapshot()` + `seedRuleChanged()`，`syncAll()` 发现 `seedMode/manualSeed` 变了才自动重取色；三处入口统一走 `syncAll()`。
+- **组件微调 rail 槽滑杆被钳在 −18%**（Q7）：量程 ±18% 装不下默认 −28/−30% → 量程放宽到 ±40%。
+- **导航高亮不一致**（Q8）：抽屉叫「数据」标签叫「数据看板」靠单向别名表；最近打开/卡片点开无映射 → 视图改 canonical id，抽屉/标签/最近打开都认 id，`renderView()` 两侧同亮（兜底详情页 `keepNav` 留在所属分区）；明细/最近打开由数据声明。
+- **自动抬升循环永远到不了 1.0**（Q11）：`Math.min(a0+.05,.99)` 起、`1.001` 止的浮点累加 → 改整数步进 `step/20`（step ≤ 20），兜底不再出现「实际达标却标 ok:false」；文案改为「即使抬到 100%」。
+- **导入包忽略 `manualSeed`**（Q10）：解析 `'#rrggbb'`/ARGB 数字，`resolveLayers` 认 `manualSeed`；params/slots 只收数值并钳制（`PARAM_LIMITS`）。
+- **构建的 `$` 替换隐患**（Q12）：`build.js` 改为函数替换 + 校验占位存在，缺 marker 直接报错退出；新增 `demo-data.js` 内联。
+- **`verify.js` 覆盖盲区与常量漂移**（Q13）：从 `app.js` 源码抽取 `TARGET_CR` / `TONES` / `LIGHT_TONES` / `slotAlpha` / solveBare 候选集，新增 1920 例 `solveGlass` 扫描 + 裸文字最优性检查；断言失败退出码 1。
+- **移除死按钮 `.tab.add`**：原本点击无任何反应（违反禁区）→ 连同 CSS 一起删除（Q16，见 DECISIONS D6）。
+
+### Added
+- **`demo-data.js`（`window.MGS_DATA`）**：产品名 / 用户 / 导航 / 视图 / 最近打开全部集中此文件；`demo-data.js` 只声明结构与文字，不写颜色。`renderNav()` / `renderRecent()` 由数据渲染，事件统一委托；新增 `__glass.setData()` 运行时整体替换（Q15）。
+- **`test/cdp.js` + `test/smoke.js`**：零第三方依赖（Node 内置 + 本机 Chrome/Edge，可用 `CHROME_PATH`），真实打开 `shell.html` 跑 87 项断言；`--shots` 存截图到 `EVIDENCE/`。
+- `package.json`：只有 `build / verify / test / check` 脚本别名，无依赖树。
+- `__glass.pure`：`slotAlpha / solveGlass / solveBare / contrast` 暴露给测试与宿主脚本。
+
+### Changed
+- `index.html` 去掉写死的抽屉项、标签、最近打开、头像文字与占位符（由 `renderNav()` 渲染）；HTML 结构、类名、样式不变。
+- `boot()` 顺序：`loadState()` → URL 参数覆盖 → 渲染骨架 → `syncSnapshot()` → `drawWallpaper()` → `buildPal(extractSeed())` → `syncControls()` → `apply()`。
+- `renderView()` 不再 `saveState()`；`bindUI` 中导航/卡片/最近打开改事件委托。
+- `renderAA` 不达标文案从「99.5%」改为「100%」。
+
+### 未做 / 待定
+- Q14 裸文字极端亮背景实测 3.94:1 仍如实标未达标（是否加兜底等用户定）。
+- 纯函数拆独立 `core.js` 延期（DECISIONS D5）；`apply()` 89 行 / `bindUI()` 161 行待拆；存储 schema 迁移器未做。
+
+### 验证
+- `node verify.js` → 通过 ✓ 5279 项断言（`EVIDENCE/20261219-T4-verify-cmd.txt`）
+- `node test/smoke.js --shots` → 通过 ✓ 87 项断言（`EVIDENCE/20261219-T4-smoke-test.txt`）
+- 修复后截图：`EVIDENCE/20261219-T4-shot-*.png`
+
+---
+
+## 2026-12-19 · debug 基线审查（共创协议接入）
+
+- 12-19 接入协议文件 `ISSUES.md` / `EVIDENCE/`，登记 Q1–Q16（基线体检 + 代码审阅），未改任何源码与 `shell.html` ｜依据：Q1–Q16
+
+---
+
 ## 0.0.1 · 2026-12-02 · 首个原型基线
 
 首个可运行版本。壁纸驱动 + 可分层换肤的界面外壳，功能已完整闭环。

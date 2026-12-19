@@ -6,16 +6,18 @@
 
 ## 一、一句话结构
 
-**一个单向数据流 + 三种状态 + 一条渲染管线。**
+**一个单向数据流 + 三种状态 + 一份可替换数据 + 一条渲染管线。**
 
 ```
 用户操作 ──▶ setUser() ──▶ LAYERS.user ──┐
                                           ├─▶ resolveLayers() ──▶ S（运行时快照）──▶ apply() ──▶ DOM
 包定义 ──▶ LAYERS[id] ────────────────────┘
 顺序表 ──▶ LAYER_ORDER ───────────────────┘
+demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / renderView / renderRecent ──▶ DOM（只产出结构，不碰颜色）
 ```
 
 **禁止反向**：`apply()` 只读 `S`，从不写回。DOM 上的数值永远来自 `S`，不是从 DOM 里读的。
+**演示数据层不参与求解**：`DATA` 只决定「有哪些导航、视图、卡片、最近打开」，颜色/材质全部由当前包与求解器给出。
 
 ---
 
@@ -30,8 +32,11 @@
 关键约束：
 
 - `S.params` / `S.slots` / `S.mode` 是**副本**，改它们不会影响包，下一帧就被覆盖。
-- 要改设置，唯一入口是 `setUser(section, key, val)`。
-- `saveState()` 存的是 `LAYERS` 和 `LAYER_ORDER`，**不存 `S`**。
+- 要改设置，唯一入口是 `setUser(section, key, val)`（或预设/色卡/滑杆等入口 → 它们内部写 `LAYERS.user` 后调 `syncAll()`/`setUser()`）。
+- `saveState()` 存的是 `LAYERS` 和 `LAYER_ORDER`（外加 `auto / wall / view`），**不存 `S`**。
+- `syncSnapshot()` 把三层解析写进 `S`；`syncAll()` 在其后**检查取色规则是否变化**（`seedMode` / `manualSeed`），变了才 `buildPal(extractSeed())`，再刷新控件并 `apply()`。
+- **启动顺序**：`loadState()` → URL 参数覆盖 → 渲染骨架（`renderNav` / `buildModules`）→ `syncSnapshot()` → `drawWallpaper()` → `buildPal(extractSeed())` → `syncControls()` → `apply()`。首屏**不** `saveState()`；落盘只发生在用户操作入口（`setUser` / `setWall` / `setData` / 预设 / 色卡 / 取色策略 / 导航点击 / 导入 / 主题切换 / 清空覆盖）。`renderView()` 不落盘——它启动时也会被调用。
+- 第四份输入是 `DATA`（`window.MGS_DATA`，由 `demo-data.js` 提供；`normalizeData` 兜底）：演示内容全在这里，`setData()` 可运行时整体替换。
 
 ---
 
@@ -43,17 +48,20 @@
 |---|---|---|
 | 色彩工具 | `lin` `lum` `contrast` `mix` `esc` | 纯函数，无状态 |
 | 状态 | `S` `LAYERS` `LAYER_ORDER` | 见上 |
-| 包合并 | `resolveLayers` `slotOwner` `setUser` `clearUser` | 三层叠加与写入 |
+| 包合并 | `resolveLayers` `syncSnapshot` `syncAll` `setUser` `clearUser` `slotOwner` | 三层叠加、快照派生、写入与清空；取色规则变了自动重取色 |
+| 持久化 | `saveState` `loadState` `stateToHash` `shouldUseHash` | localStorage（http）/ URL `#s=`（file 或存储不可用）；`boot` 第一步读回、首屏不落盘 |
 | 壁纸 | `drawWallpaper` `setWall` | 生成/绘制到离屏 canvas |
 | 取色 | `extractSeed` `ringSeed` `pickCandidates` | 量化 → seed → 候选 |
 | 色板 | `buildPal` | CorePalette + 钳制中性板 |
 | 采样 | `rebuildSample` `sampleRect` | 低分辨率采样画布 |
-| 求解 | `solveGlass` `solveBare` | 遍历 tone 求对比度 |
-| 收集/应用 | `collect` `apply` | 找到目标 → 算 → 写样式 |
-| 渲染 | `renderAA` `renderPacks` `renderSeedGrid` … | 设置页各区块 |
-| 交互 | `bindUI` `bindPacks` | 事件绑定（全部事件委托） |
-| 视图 | `VIEWS` `renderView` | 主区内容切换 |
-| 启动 | `boot` | 装配顺序 |
+| 求解 | `solveGlass` `solveBare` | 遍历 tone 求对比度；自动抬升按 0.05 整数步进到 1.0 |
+| 收集/应用 | `collect` `apply` | 找到目标 → 算 → 写样式（玻璃/裸文字分支互切时都复位 borderColor） |
+| 数据层 | `DATA` `normalizeData` `viewIdFor` `viewFor` `renderNav` `renderRecent` `setData` | `window.MGS_DATA` → 导航/最近打开/视图；canonical view id；运行时整体替换 |
+| 渲染 | `renderAA` `renderPalette` `renderMini` `renderPacks` `renderSeedGrid` … | 设置页各区块（`renderMini` 对裸文字 `G=null` 透明处理） |
+| 交互 | `bindUI` `bindPacks` | 事件绑定（导航/卡片/最近打开走委托，重渲染不用重绑；空格键放行输入控件） |
+| 视图 | `renderView` `renderModules` `buildModules` | 主区内容切换 + 抽屉/标签两侧按同一个 id 同亮；不落盘 |
+| 启动 | `boot` | 装配顺序：`loadState` → URL 参数 → 渲染骨架 → `syncSnapshot` → 取色 → 控件 → `apply` |
+| 测试 | `verify.js` / `test/smoke.js` / `test/cdp.js` | 离线不变量（源码抽常量）+ 无头 Chrome 端到端 87 项断言 |
 
 **依赖方向**：工具 ← 状态 ← 逻辑 ← 渲染 ← 交互 ← boot。上层可以调用下层，反向不允许。
 
@@ -91,31 +99,35 @@
 
 | 问题 | 位置 | 影响 | 建议 |
 |---|---|---|---|
-| `apply()` 87 行 | 557 | 改一处易伤另一处 | 拆出 `writeVars()` / `solveTargets()` |
-| `bindUI()` 152 行 | 800 | 新增控件容易漏绑 | 按区块拆成 `bindEditor` / `bindViewer` |
-| UI 层零测试 | — | 回归靠肉眼 | 先给 `resolveLayers` / `slotAlpha` 补单测 |
-| `file://` 持久化不可靠 | 220 | 双击打开刷新丢失 | 宿主接管，或固定用 `start.bat` |
-| 单文件 195 KB | shell.html | Web 端首屏 | 按需拆分包 |
-| 视图内容是演示态 | 1045 | 切标签只换卡片 | 接入真实数据源 |
-| 无版本控制 | — | 无法回滚/协作 | `git init` + 首次提交 |
+| `apply()` 89 行 | app.js | 改一处易伤另一处 | 拆出 `writeVars()` / `solveTargets()` |
+| `bindUI()` 161 行 | app.js | 新增控件容易漏绑 | 按区块拆成 `bindEditor` / `bindViewer` |
+| 纯函数与状态求解混在 `app.js` | app.js | `verify.js` 只能镜像 `solveGlass/solveBare` 的算法（常量已抽源码） | 拆出零 DOM 的 `core.js`，供 `verify.js` 直接引用（见 DECISIONS D5，延期） |
+| 存储 schema 无迁移器 | `loadState` | `v !== 1` 直接忽略 | 宿主接管时顺带做 |
+| 单文件 199.6 KB | shell.html | Web 端首屏 | 按需拆分包 |
+| 视图内容是演示态 | `demo-data.js` | 只演示结构，无真实数据源 | 宿主用 `__glass.setData()` 接真实数据 |
+| 裸文字极端场景低于 4.5 | `solveBare` | 「最近打开」3.94:1 | Q14 待定：如实标记 or 加 scrim 兜底 |
+| 拖拽排序无自动化 | `bindPacks` | 依赖手工验证 | CDP 的 `Input.dispatchDragEvent` 可补 |
 
----
+> 已解决（2026-12-19）：UI 层零测试 → `test/smoke.js` 87 项断言；`file://` 持久化 → 启动读档 + hash 兜底已自动化验证；无版本控制 → git 已接入。
 
 ## 七、性能特征
 
-- **每次 `apply()` 会重画采样画布并逐控件 `getImageData`**。11 个控件 ≈ 1–3 ms，拖滑杆时每帧一次，可接受。
+- **每次 `apply()` 会重画采样画布并逐控件 `getImageData`**。13 个目标 ≈ 1–3 ms，拖滑杆时每帧一次，可接受。
 - **`renderMini()` 的 `toDataURL` 有缓存**（`S.miniUrl`），换壁纸才失效——这是最容易踩的性能坑，别去掉缓存。
 - **`backdrop-filter` 是最大开销**：`alpha ≥ 0.995` 或 `blur < 1` 时会自动关闭。
 - 采样画布固定 200×125，与窗口尺寸无关；改大会线性增加求解耗时。
-
----
+- 导航/卡片/最近打开改由数据渲染后仍只在启动、切视图、`setData` 时重建 DOM；`apply()` 仍是唯一写内联样式的地方。
 
 ## 八、想扩展时的落点
 
 | 需求 | 改这里 | 别碰 |
 |---|---|---|
-| 加一个材质槽 | `LAYERS.base.slots` + `SLOT_ROWS` + `collect()` | `solveGlass` |
-| 加一个视图 | `VIEWS` 表 | `renderView` 本体 |
-| 加一个包参数 | `PRESETS` / `LAYERS` + `apply` 的变量段 | 求解逻辑 |
+| 加一个材质槽 | `LAYERS.base.slots` + `SLOT_ROWS` + `collect()`；滑杆量程在 `buildSlotTable`（±40%） | `solveGlass` |
+| 加一个视图 | `demo-data.js` 的 `views` + `nav.rail` / `nav.tabs`（同 id） | `renderView` 本体 |
+| 加一张卡片/模块 | `demo-data.js` 的 `views[id].mods`（`[名字, 图标名]`） | 卡片生成逻辑 |
+| 换一整套演示数据 | `demo-data.js`，或运行时 `__glass.setData()` | `app.js` 里写死文案 |
+| 加一个包参数 | `PRESETS` / `LAYERS` + `apply` 的变量段 + `PARAM_LIMITS`（导入钳制） | 求解逻辑 |
 | 换取色算法 | `extractSeed` 内部 | 返回类型（必须是 ARGB 数字） |
 | 改阈值 | `TARGET_CR` 常量 | 各处的字面量 4.5 |
+| 加一个图标 | `ICONS`（16×16、`fill=none`、`stroke=currentColor`、**必须绝对指令**），再在数据里引用键名 | 相对路径 SVG 指令（会被静默丢弃） |
+| 改默认槽偏移 | `LAYERS.base.slots` / `LAYERS.app.slots` | 超出滑杆 ±40% 量程 |

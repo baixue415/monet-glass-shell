@@ -82,7 +82,7 @@ function slotOwner(key) {
 }
 
 function resolveLayers() {
-  const out = { params: {}, slots: {}, mode: null, seedMode: 'ring' };
+  const out = { params: {}, slots: {}, mode: null, seedMode: 'ring', manualSeed: 0 };
   for (let i = LAYER_ORDER.length - 1; i >= 0; i--) {
     const L = LAYERS[LAYER_ORDER[i]];
     if (!L || L.enabled === false) continue;
@@ -90,6 +90,7 @@ function resolveLayers() {
     if (L.slots) Object.assign(out.slots, L.slots);
     if (L.mode) out.mode = L.mode;
     if (L.seedMode) out.seedMode = L.seedMode;
+    if (L.manualSeed) out.manualSeed = L.manualSeed;
   }
   return out;
 }
@@ -97,17 +98,31 @@ function resolveLayers() {
 function userCount() {
   return Object.keys(LAYERS.user.params).length
     + Object.keys(LAYERS.user.slots).length
-    + (LAYERS.user.mode ? 1 : 0);
+    + (LAYERS.user.mode ? 1 : 0)
+    + ((LAYERS.user.seedMode || LAYERS.user.manualSeed) ? 1 : 0);   // 取色策略与手选种子算一项
 }
 
-// 解析后的快照：S.params / S.slots / S.mode 都是派生值
-function syncAll(skipControls) {
+// 把三层包解析成运行时快照 S（派生值，不落盘）
+function syncSnapshot() {
   const R = resolveLayers();
   S.params = Object.assign({}, R.params);
   S.slots = Object.assign({}, R.slots);
   S.mode = R.mode || 'dark';
   S.seedMode = R.seedMode || 'ring';
-  S.manualSeed = LAYERS.user.manualSeed || 0;
+  S.manualSeed = R.manualSeed || 0;
+  return R;
+}
+
+// 取色规则变了就必须重取色（如恢复默认/清掉手选种子/导入带种子的包）
+function seedRuleChanged(prevMode, prevManual) {
+  return S.seedMode !== prevMode || (S.manualSeed || 0) !== (prevManual || 0);
+}
+
+// 解析后的快照：S.params / S.slots / S.mode 都是派生值
+function syncAll(skipControls) {
+  const pm = S.seedMode, pn = S.manualSeed;
+  syncSnapshot();
+  if (seedRuleChanged(pm, pn)) buildPal(extractSeed());
   if (!skipControls) syncControls();
   apply();
 }
@@ -116,12 +131,9 @@ function setUser(section, key, val) {
   if (section === 'mode') LAYERS.user.mode = val;
   else if (section === 'seedMode') LAYERS.user.seedMode = val;
   else LAYERS.user[section][key] = val;
-  const R = resolveLayers();
-  S.params = Object.assign({}, R.params);
-  S.slots = Object.assign({}, R.slots);
-  S.mode = R.mode || 'dark';
-  S.seedMode = R.seedMode || 'ring';
-  S.manualSeed = LAYERS.user.manualSeed || 0;
+  const pm = S.seedMode, pn = S.manualSeed;
+  syncSnapshot();
+  if (seedRuleChanged(pm, pn)) buildPal(extractSeed());
   updateLabels();
   apply();
   saveState();
@@ -133,8 +145,7 @@ function clearUser() {
   LAYERS.user.mode = null;
   LAYERS.user.seedMode = undefined;
   LAYERS.user.manualSeed = 0;
-  buildPal(extractSeed());
-  syncAll();
+  syncAll();          // 先回到包默认值（含 seedMode/manualSeed），规则变了会按新规则重取色
   saveState();
 }
 
@@ -272,6 +283,7 @@ function saveState() {
       order: LAYER_ORDER.slice(),
       custom: LAYER_ORDER.filter(id => id.indexOf('imp') === 0).map(id => Object.assign({ id }, LAYERS[id])),
       enabled: { app: LAYERS.app.enabled !== false, base: true },
+      auto: S.auto,
       wall: S.img ? null : S.wall,
       view: S.view || '概览'
     };
@@ -311,6 +323,7 @@ function loadState() {
       LAYER_ORDER = valid;
     }
     if (d.enabled && d.enabled.app === false) LAYERS.app.enabled = false;
+    if (typeof d.auto === 'boolean') S.auto = d.auto;
     if (d.wall) S.wall = d.wall;
     if (d.view) S.view = d.view;
   } catch (e) { /* ignore */ }
@@ -521,16 +534,17 @@ function solveGlass(B, baseAlpha, auto, toneOff) {
   }
 
   // 用户给的不透明度不够 → 自动模式才允许抬
+  // 以 0.05 为步长抬到 1.0（整数步进，避免浮点累加漏掉 1.0 这一档）
   if (auto) {
-    for (let a = Math.min(a0 + .05, .99); a <= 1.001; a += .05) {
-      const G = argbToRgb(S.pal.n1.tone(pushTone));
-      const C = mix(G, B, a);
+    const Gp = argbToRgb(S.pal.n1.tone(pushTone));
+    for (let step = Math.floor(a0 * 20 + 1e-9) + 1; step <= 20; step++) {
+      const a = step / 20;
+      const C = mix(Gp, B, a);
       const ratio = contrast(F, C);
-      if (ratio >= TARGET_CR) return { F, G, C, alpha: a, tone: pushTone, ratio, ok: true, adjusted: true, req: a0, want, mode: 'glass' };
+      if (ratio >= TARGET_CR) return { F, G: Gp, C, alpha: a, tone: pushTone, ratio, ok: true, adjusted: true, req: a0, want, mode: 'glass' };
     }
-    const G = argbToRgb(S.pal.n1.tone(pushTone));
-    const C = mix(G, B, 1);
-    return { F, G, C, alpha: 1, tone: pushTone, ratio: contrast(F, C), ok: false, adjusted: true, req: a0, want, mode: 'glass' };
+    const C = mix(Gp, B, 1);
+    return { F, G: Gp, C, alpha: 1, tone: pushTone, ratio: contrast(F, C), ok: false, adjusted: true, req: a0, want, mode: 'glass' };
   }
 
   // 自动模式关闭：保持用户设定，如实标记不达标
@@ -620,6 +634,7 @@ function apply() {
       t.el.classList.add('bare-el');
     } else {
       t.el.style.background = rgba(res.G, res.alpha);
+      t.el.style.borderColor = '';   // 清掉裸文字分支写的 transparent，让 CSS 的 var(--line) 重新生效
       t.el.classList.remove('bare-el');
     }
     t.el.style.color = toHex(res.F);
@@ -665,7 +680,7 @@ function renderAA() {
     foot.className = 'aafoot' + (bad.length === 0 && adj.length === 0 ? ' good' : '');
     if (bad.length) {
       foot.textContent = S.auto
-        ? `${bad.length} 个控件即使抬到 99.5% 仍不达标，已按最接近方案输出。`
+        ? `${bad.length} 个控件即使抬到 100% 仍不达标，已按最接近方案输出。`
         : `${bad.length} 个控件不达标。已关闭自动补偿，保持你设定的不透明度。`;
     } else if (bare.length) {
       foot.textContent = `${bare.length} 个控件为裸文字模式（无底板），仅靠前景色达标 · 最低 ${min.toFixed(2)}:1`;
@@ -725,11 +740,17 @@ function renderMini() {
   }
   const navRes = S.results.find(r => r.name.indexOf('标签栏') === 0);
   const navEl = mini.querySelector('.mnav');
-  if (navEl && navRes && navRes.G) navEl.style.background = rgba(navRes.G, navRes.alpha);
+  // 裸文字模式下 G 为 null（没有底板色）：迷你预览按透明画，不能把 null 传给 rgba()
+  if (navEl && navRes) navEl.style.background = navRes.G ? rgba(navRes.G, navRes.alpha) : 'transparent';
   const cards = mini.querySelectorAll('.mcard');
   const first = S.results.find(r => r.name.indexOf('模块') === 0);
-  const bgc = first ? rgba(first.G, first.alpha) : getComputedStyle(document.documentElement).getPropertyValue('--card');
-  cards.forEach(c => c.style.background = bgc);
+  const hasPanel = !!(first && first.G);
+  const bgc = hasPanel ? rgba(first.G, first.alpha)
+    : getComputedStyle(document.documentElement).getPropertyValue('--card');
+  cards.forEach(c => {
+    c.style.background = hasPanel ? bgc : 'transparent';
+    c.style.borderColor = hasPanel ? '' : 'transparent';
+  });
 }
 
 /* ---------------- 滑杆 / 预设 ---------------- */
@@ -820,22 +841,20 @@ function bindUI() {
     if (!b) return;
     Object.assign(LAYERS.user.params, PRESETS[b.dataset.preset].params);
     syncAll();
+    saveState();
   });
 
   const am = document.getElementById('autoMode');
-  if (am) am.addEventListener('change', () => { S.auto = am.checked; apply(); });
+  if (am) am.addEventListener('change', () => { S.auto = am.checked; apply(); saveState(); });
 
   const sg = document.getElementById('seedGrid');
   if (sg) sg.addEventListener('click', e => {
     const b = e.target.closest('.seedcard');
     if (!b) return;
-    S.manualSeed = +b.dataset.seed;
-    S.seedMode = 'manual';
     LAYERS.user.seedMode = 'manual';
-    LAYERS.user.manualSeed = S.manualSeed;
-    buildPal(S.manualSeed);
-    updateLabels();
-    apply();
+    LAYERS.user.manualSeed = +b.dataset.seed;
+    syncAll();        // 取色规则变了 → syncAll 自动重取色 + 刷新控件
+    saveState();
   });
 
   const ss = document.getElementById('seedSeg');
@@ -844,12 +863,8 @@ function bindUI() {
     if (!b) return;
     LAYERS.user.seedMode = b.dataset.seed;
     LAYERS.user.manualSeed = 0;
-    const R = resolveLayers();
-    S.seedMode = R.seedMode;
-    S.manualSeed = 0;
-    buildPal(extractSeed());
-    updateLabels();
-    apply();
+    syncAll();
+    saveState();
   });
 
   document.querySelectorAll('.snav-item').forEach(b => {
@@ -897,13 +912,18 @@ function bindUI() {
     if (e.code === 'Space' && !e.repeat && !S.comparing
         && document.getElementById('settings').hidden) {
       const ae = document.activeElement;
-      if (ae && ae.tagName === 'BUTTON') ae.blur();
-      e.preventDefault();
-      S.comparing = true;
-      document.body.classList.add('comparing');
-      Object.assign(S.params, PRESETS.minimal.params);
-      apply();
-      return;
+      const tag = ae && ae.tagName;
+      // 输入控件里的空格是输入字符，不能抢（否则命令框打不出空格）
+      const typing = ae && (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || ae.isContentEditable);
+      if (!typing) {
+        if (ae && tag === 'BUTTON') ae.blur();
+        e.preventDefault();
+        S.comparing = true;
+        document.body.classList.add('comparing');
+        Object.assign(S.params, PRESETS.minimal.params);
+        apply();
+        return;
+      }
     }
     if (e.shiftKey && (e.ctrlKey || e.metaKey) && (e.key === 'D' || e.key === 'd')) {
       e.preventDefault();
@@ -912,26 +932,35 @@ function bindUI() {
     }
   });
 
-  document.querySelectorAll('.rail-item').forEach(b => {
-    b.addEventListener('click', () => renderView(b.dataset.view || '概览'));
+  // 导航 / 卡片 / 最近打开都由数据渲染，用事件委托统一接管（重渲染后不用重绑）
+  const railTop = document.querySelector('.rail-top');
+  if (railTop) railTop.addEventListener('click', e => {
+    const b = e.target.closest('.rail-item');
+    if (!b) return;
+    renderView(b.dataset.view);
+    saveState();
   });
-  document.querySelectorAll('.tab').forEach(b => {
-    if (b.classList.contains('add')) return;
-    b.addEventListener('click', () => renderView(b.textContent.trim()));
+  const tabNav = document.getElementById('tabNav');
+  if (tabNav) tabNav.addEventListener('click', e => {
+    const b = e.target.closest('.tab');
+    if (!b) return;
+    renderView(b.dataset.view);
+    saveState();
   });
   document.getElementById('modGrid').addEventListener('click', e => {
     const c = e.target.closest('.card');
-    if (c) renderView(c.dataset.name);
+    if (c) { renderView(c.dataset.name, { keepNav: true }); saveState(); }
   });
-  document.querySelectorAll('.recent .row').forEach(r => {
-    r.style.cursor = 'pointer';
-    r.addEventListener('click', () => {
-      const t = r.querySelector('.rt');
-      if (t) renderView(t.textContent);
-    });
+  const recentBox = document.querySelector('.recent');
+  if (recentBox) recentBox.addEventListener('click', e => {
+    const r = e.target.closest('.row');
+    if (!r) return;
+    renderView(r.dataset.view || r.dataset.title, { title: r.dataset.title });
+    saveState();
   });
   const focusCmd = () => { const i = document.getElementById('cmdInput'); if (i) i.focus(); };
-  document.querySelectorAll('.tool')[0].addEventListener('click', focusCmd);
+  const toolSearch = document.getElementById('toolSearch') || document.querySelector('.tool');
+  if (toolSearch) toolSearch.addEventListener('click', focusCmd);
   const ci = document.getElementById('cmdInput');
   if (ci) {
     ci.addEventListener('input', () => {
@@ -1039,67 +1068,140 @@ const ICONS = {
   user: '<circle cx="8" cy="5.8" r="2.2" stroke="currentColor" stroke-width="1.25"/><path d="M3.8 12.8c0-2.3 1.9-3.6 4.2-3.6s4.2 1.3 4.2 3.6" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/>',
   chart: '<path d="M2.8 12.4l3.6-3.8 2.4 2 3.8-4.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.8 6.2h2.8v2.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
   bolt: '<path d="M8.9 2.4L4.4 8.9h3.1l-1 4.7 4.5-6.6H7.8l1.1-4.6z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>',
+  doc: '<path d="M3.6 2.6h5.2l3.6 3.6v7.2H3.6V2.6z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M8.6 2.8v3.6h3.6" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>',
   // 原来是「圆 + 八条辐条」，读起来像太阳；改成滑杆，语义就是偏好设置
   sliders: '<path d="M2.6 5.2h1.8M7.6 5.2h5.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="5.2" r="1.7" stroke="currentColor" stroke-width="1.3"/><path d="M2.6 10.8h5.4M11.6 10.8h1.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="10" cy="10.8" r="1.7" stroke="currentColor" stroke-width="1.3"/>'
 };
-const VIEWS = {
-  '概览': { greet: '下午好', meta: '周二 · 11 月 17 日', mods: [
-    ['概览面板', 'grid'], ['数据看板', 'bars'], ['素材库', 'image'], ['任务流', 'list'],
-    ['客户档案', 'user'], ['报表中心', 'chart'], ['自动化', 'bolt'], ['系统设置', 'sliders']] },
-  '数据看板': { greet: '数据看板', meta: '4 个视图', mods: [
-    ['留存率', 'bars'], ['转化漏斗', 'chart'], ['渠道对比', 'grid'], ['实时指标', 'bolt']] },
-  '素材库': { greet: '素材库', meta: '4 个分类', mods: [
-    ['全部素材', 'image'], ['最近上传', 'list'], ['图片', 'image'], ['模板', 'grid']] },
-  '文档': { greet: '文档', meta: '4 个位置', mods: [
-    ['最近编辑', 'list'], ['共享给我', 'user'], ['草稿', 'image'], ['归档', 'grid']] },
-  '数据': { greet: '数据', meta: '3 个模块', mods: [
-    ['指标', 'bars'], ['报表', 'chart'], ['导出', 'bolt']] },
-  '素材': { greet: '素材', meta: '3 个分类', mods: [
-    ['图片', 'image'], ['音频', 'bolt'], ['模板', 'grid']] },
-  '自动化': { greet: '自动化', meta: '3 个状态', mods: [
-    ['运行中', 'bolt'], ['已暂停', 'list'], ['运行日志', 'chart']] }
-};
+/* ---------------- 演示数据层（可替换） ----------------
+   所有业务假内容集中在 demo-data.js 的 window.MGS_DATA；
+   换真实数据：改那个文件，或运行时 __glass.setData({...})。
+   本文件只负责渲染与结构，不写死任何演示文案。 */
+let DATA = normalizeData(window.MGS_DATA || {});
+
+function normalizeData(d) {
+  d = (d && typeof d === 'object') ? d : {};
+  const nav = d.nav || {};
+  return {
+    product: d.product || 'Monet Glass',
+    user: d.user || {},
+    cmdPlaceholder: d.cmdPlaceholder || '搜索',
+    nav: {
+      rail: Array.isArray(nav.rail) ? nav.rail : [],
+      tabs: Array.isArray(nav.tabs) ? nav.tabs : []
+    },
+    views: (d.views && typeof d.views === 'object') ? d.views : {},
+    recent: Array.isArray(d.recent) ? d.recent : []
+  };
+}
+
+// 视图用一套 canonical id：抽屉、标签、最近打开都指向同一个 id，高亮只认 id
+function viewIdFor(name) {
+  if (DATA.views && Object.prototype.hasOwnProperty.call(DATA.views, name)) return name;
+  const all = [...DATA.nav.tabs, ...DATA.nav.rail];
+  for (const it of all) {
+    if (it && (it.id === name || it.label === name || it.title === name)) return it.id || null;
+  }
+  return null;
+}
+
+function firstViewId() {
+  const tab0 = DATA.nav.tabs.find(it => it && it.id);
+  if (tab0) return tab0.id;
+  const rail0 = DATA.nav.rail.find(it => it && it.id);
+  if (rail0) return rail0.id;
+  const keys = Object.keys(DATA.views);
+  return keys[0] || '';
+}
 
 function viewFor(name) {
-  return VIEWS[name] || {
-    greet: name, meta: '模块',
+  const id = viewIdFor(name);
+  if (id) return Object.assign({ id }, DATA.views[id]);
+  // 兜底详情页：模块卡点进来的名字不在视图表里
+  return {
+    id: null, greet: name, meta: '模块',
     mods: [['概览', 'grid'], ['明细', 'list'], ['设置', 'sliders']]
   };
 }
 
+// 顶栏/侧栏/头像/最近打开全部由数据渲染（交互统一走事件委托，重渲染不用重绑）
+function renderNav() {
+  const D = DATA;
+  const railBox = document.querySelector('.rail-top');
+  if (railBox) {
+    railBox.querySelectorAll('.rail-item').forEach(b => b.remove());
+    D.nav.rail.forEach(it => {
+      if (!it || !it.id) return;
+      const b = document.createElement('button');
+      b.className = 'rail-item';
+      b.dataset.view = it.id;
+      b.title = it.title || it.label || it.id;
+      b.innerHTML = '<svg viewBox="0 0 16 16" fill="none">' + (ICONS[it.icon] || ICONS.grid) + '</svg>';
+      railBox.appendChild(b);
+    });
+  }
+  const tabNav = document.getElementById('tabNav');
+  if (tabNav) {
+    tabNav.innerHTML = D.nav.tabs.filter(it => it && it.id).map(it =>
+      `<button class="tab" data-view="${esc(it.id)}">${esc(it.label || it.id)}</button>`).join('');
+  }
+  document.querySelectorAll('.avatar').forEach(a => { a.textContent = D.user.avatar || D.user.name || ''; });
+  const ci = document.getElementById('cmdInput');
+  if (ci) ci.placeholder = D.cmdPlaceholder;
+  const brand = document.querySelector('.brand');
+  if (brand) brand.title = D.product;
+  document.title = D.product + ' · 原型';
+  renderRecent();
+}
+
+function renderRecent() {
+  const box = document.querySelector('.recent');
+  if (!box) return;
+  const rows = DATA.recent.filter(r => r && r.title).map(r =>
+    `<div class="row" data-view="${esc(r.view || '')}" data-title="${esc(r.title)}">` +
+      `<span class="rt">${esc(r.title)}</span><span class="rm">${esc(r.time || '')}</span></div>`).join('');
+  box.innerHTML = '<div class="label">最近打开</div>' + rows;
+  box.style.display = rows ? '' : 'none';
+}
+
 function renderModules(list) {
   const g = document.getElementById('modGrid');
-  g.innerHTML = list.map(([name, icon]) =>
-    `<button class="card glass" data-name="${name}">
+  g.innerHTML = (list || []).map(([name, icon]) =>
+    `<button class="card glass" data-name="${esc(name)}">
        <span class="ic"><svg viewBox="0 0 16 16" fill="none">${ICONS[icon] || ICONS.grid}</svg></span>
-       <span class="nm">${name}</span>
+       <span class="nm">${esc(name)}</span>
      </button>`).join('');
 }
 
 // 切视图：标题、卡片、导航高亮一起走，切完重算玻璃
-function renderView(name) {
+// opts.keepNav：兜底详情页保持当前导航高亮；opts.title：显示指定标题（如最近打开的文件名）
+// 不在这里 saveState —— 启动也会调它；落盘由用户的操作入口负责，否则会覆盖刚读回的存档
+function renderView(name, opts) {
   const v = viewFor(name);
-  S.view = name;
+  const navId = v.id || (opts && opts.keepNav ? S.view : null);
+  if (v.id) S.view = v.id;
   const h1 = document.querySelector('.greet h1');
   const dt = document.querySelector('.date');
-  if (h1) h1.textContent = v.greet;
+  if (h1) h1.textContent = (opts && opts.title) || v.greet;
   if (dt) dt.textContent = v.meta;
   renderModules(v.mods);
-  // 标签栏叫「数据看板」，抽屉里叫「数据」，需要映射后再高亮
-  const RAIL_ALIAS = { '数据看板': '数据', '素材库': '素材' };
-  const railName = RAIL_ALIAS[name] || name;
   document.querySelectorAll('.rail-item').forEach(b =>
-    b.classList.toggle('on', b.dataset.view === railName));
-  document.querySelectorAll('.tab').forEach(b => {
-    if (b.classList.contains('add')) return;
-    b.classList.toggle('on', b.textContent.trim() === name);
-  });
+    b.classList.toggle('on', !!navId && b.dataset.view === navId));
+  document.querySelectorAll('.tab').forEach(b =>
+    b.classList.toggle('on', !!navId && b.dataset.view === navId));
   apply();
-  saveState();
 }
 
 function buildModules() {
-  renderView(S.view || '概览');
+  renderView(viewIdFor(S.view) || firstViewId() || S.view || '概览');
+}
+
+// 运行时整体替换数据层：重渲染导航/视图/最近打开后重算玻璃
+function setData(d) {
+  DATA = normalizeData(d);
+  renderNav();
+  renderView(viewIdFor(S.view) || firstViewId() || '概览');
+  apply();
+  saveState();
 }
 
 const SLOT_ROWS = [
@@ -1112,7 +1214,7 @@ function buildSlotTable() {
     SLOT_ROWS.map(([k, label]) =>
       `<div class="rw" data-slot="${k}">
          <span class="mono">${label}</span>
-         <input type="range" min="-18" max="18" value="${Math.round(S.slots[k] * 100)}">
+         <input type="range" min="-40" max="40" value="${Math.round(S.slots[k] * 100)}">
          <span class="val">—</span>
        </div>`).join('');
 }
@@ -1174,14 +1276,40 @@ function renderCoverList() {
   }).join('');
 }
 
-// 导入：宽容一点，兼容「直值」和「{rule,value}」两种写法
+// 导入：宽容一点，兼容「直值」和「{rule,value}」两种写法；只收已知参数并钳制范围
+const PARAM_LIMITS = { alpha: [0, 1], blur: [0, 100], radius: [0, 2], shadow: [0, 2] };
 function normalizeParams(p) {
   const out = {};
   Object.keys(p || {}).forEach(k => {
-    const v = p[k];
-    out[k] = (v && typeof v === 'object' && 'value' in v) ? v.value : v;
+    const raw = p[k];
+    let v = (raw && typeof raw === 'object' && 'value' in raw) ? raw.value : raw;
+    if (typeof v !== 'number' && typeof v !== 'string') return;
+    v = Number(v);
+    if (!isFinite(v)) return;
+    if (PARAM_LIMITS[k]) v = clamp(v, PARAM_LIMITS[k][0], PARAM_LIMITS[k][1]);
+    out[k] = v;
   });
   return out;
+}
+
+function normalizeSlots(s) {
+  const out = {};
+  Object.keys(s || {}).forEach(k => {
+    const v = Number(s[k]);
+    if (isFinite(v)) out[k] = v;
+  });
+  return out;
+}
+
+// 种子在包里存成 '#rrggbb'（也兼容 ARGB 数字 / '#aarrggbb'）
+function parseSeed(v) {
+  if (typeof v === 'number' && isFinite(v)) return (v >>> 0);
+  if (typeof v === 'string') {
+    const h = v.trim().replace(/^#/, '');
+    if (/^[0-9a-fA-F]{8}$/.test(h)) return parseInt(h, 16) >>> 0;
+    if (/^[0-9a-fA-F]{6}$/.test(h)) return rgbToArgb(hexToRgb('#' + h));
+  }
+  return 0;
 }
 
 function importPack(file) {
@@ -1202,8 +1330,9 @@ function importPack(file) {
       enabled: true,
       mode: d.mode || null,
       seedMode: d.seedMode || null,
+      manualSeed: d.seedMode === 'manual' ? parseSeed(d.manualSeed) : 0,
       params: normalizeParams(d.params),
-      slots: Object.assign({}, d.slots || {})
+      slots: normalizeSlots(d.slots)
     };
     LAYER_ORDER.splice(1, 0, id);   // 插在「我的覆盖」下面，排在软件包上面
     syncAll();
@@ -1293,9 +1422,7 @@ function setWall(key, img) {
   if (S.seedMode === 'manual' || LAYERS.user.manualSeed) {
     delete LAYERS.user.seedMode;
     LAYERS.user.manualSeed = 0;
-    const R = resolveLayers();
-    S.seedMode = R.seedMode || 'ring';
-    S.manualSeed = 0;
+    syncSnapshot();     // 立刻回到包默认规则（ring），再按新图取色
   }
 
   drawWallpaper();
@@ -1337,9 +1464,11 @@ function buildWalls() {
 
 /* ---------------- 启动 ---------------- */
 function boot() {
-  // 便于分享某一组状态：?a=0&blur=0&r=100&auto=0&settings=1
+  // 分享/调试参数：?a=0&blur=0&r=100&auto=0&settings=1
   const mq = document.URL.match(/\?([^#]*)/);
   const q = new URLSearchParams(mq ? mq[1] : '');
+
+  loadState();                       // ① 先读回上次保存的状态（URL hash 优先，其次 localStorage）
   if (q.has('a')) LAYERS.user.params.alpha = clamp(+q.get('a') / 100, 0, 1);
   if (q.has('blur')) LAYERS.user.params.blur = clamp(+q.get('blur'), 0, 100);
   if (q.has('r')) LAYERS.user.params.radius = clamp(+q.get('r') / 100, 0, 2);
@@ -1349,21 +1478,17 @@ function boot() {
   if (q.get('compare') === '1') S.comparing = true;
   if (q.has('mode')) LAYERS.user.mode = q.get('mode') === 'auto' ? 'system' : q.get('mode');
 
-  buildModules();
   buildPresets();
   buildSlotTable();
   buildWalls();
+  renderNav();                       // 导航由数据渲染，必须在 renderView 与 bindUI 之前
+  buildModules();
   bindPacks();
   bindUI();
 
+  syncSnapshot();                    // ② 再解析成运行时快照（含 seedMode/manualSeed），取色前必须就位
   drawWallpaper();
   buildPal(extractSeed());
-
-  const R0 = resolveLayers();
-  S.params = Object.assign({}, R0.params);
-  S.slots = Object.assign({}, R0.slots);
-  S.mode = R0.mode || 'dark';
-  S.seedMode = R0.seedMode || 'ring';
   syncControls();
 
   requestAnimationFrame(() => {
@@ -1373,20 +1498,27 @@ function boot() {
         Object.assign(S.params, PRESETS.minimal.params);
       }
       apply();
-      // 首屏不再无条件落盘：会覆盖掉刚 loadState 读到的状态（file:// 下 hash 被清空就是这个原因）
-      // URL 参数的变化等用户下一次真实操作时自然落盘
+      // 首屏不无条件落盘：会覆盖掉刚 loadState 读到的状态；URL 参数带来的改动等用户下一次真实操作再存
       if (document.URL.indexOf('settings') >= 0) { openSettings(); return; }
       // 首次进入时提示设置入口，仅一次
       const g = document.getElementById('openSettings');
-      g.animate([{ opacity: .35 }, { opacity: 1 }, { opacity: .35 }], { duration: 1600, iterations: 2 });
+      if (g && g.animate) g.animate([{ opacity: .35 }, { opacity: 1 }, { opacity: .35 }], { duration: 1600, iterations: 2 });
     });
   });
 }
 
-// 调试接口：便于外部脚本换壁纸、读状态
+// 调试接口：便于外部脚本换壁纸、读状态、换数据层
 window.__glass = {
-  setWall, apply, setUser, clearUser, renderView, gotoPage, saveState, loadState, syncAll, importPack,
+  setWall, setData, apply, setUser, clearUser, renderView, gotoPage, saveState, loadState, syncAll, importPack,
   stateFromHash, shouldUseHash, layerOrder: () => LAYER_ORDER.slice(),
+  resolveLayers: () => resolveLayers(),
+  // 纯函数/求解器暴露给测试与宿主脚本（只读用途）
+  pure: {
+    slotAlpha: (a, off) => slotAlpha(a, off),
+    solveGlass: (B, baseAlpha, auto, toneOff) => solveGlass(B, baseAlpha, auto, toneOff),
+    solveBare: B => solveBare(B),
+    contrast
+  },
   peek: () => ({ user: JSON.parse(JSON.stringify(LAYERS.user)), order: LAYER_ORDER.slice(), ls: localStorage.getItem(LS_KEY) }),
   reorder: (id, to) => {
     const from = LAYER_ORDER.indexOf(id);
@@ -1395,10 +1527,11 @@ window.__glass = {
     LAYER_ORDER.splice(Math.max(0, Math.min(to, LAYER_ORDER.length)), 0, id);
     syncAll(); saveState();
   },
+  get data() { return JSON.parse(JSON.stringify(DATA)); },
   get state() {
     return {
       seed: S.seed, hct: S.hct, pal: S.pal, results: S.results,
-      params: S.params, slots: S.slots, view: S.view,
+      params: S.params, slots: S.slots, view: S.view, auto: S.auto,
       mode: S.mode, seedMode: S.seedMode, manualSeed: S.manualSeed
     };
   }

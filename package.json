@@ -1,0 +1,12 @@
+{
+  "name": "monet-glass-shell",
+  "version": "0.0.2",
+  "private": true,
+  "description": "壁纸驱动 + 可分层换肤的界面外壳（原生 HTML/CSS/JS，零第三方依赖）",
+  "scripts": {
+    "build": "node build.js",
+    "verify": "node verify.js",
+    "test": "node test/smoke.js",
+    "check": "node build.js && node verify.js && node test/smoke.js"
+  }
+}

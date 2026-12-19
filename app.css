@@ -111,8 +111,6 @@ body.opaque .rail,body.bare .rail{
 }
 .tab:hover{background:color-mix(in srgb, var(--fg) 5%, transparent);color:var(--fg)}
 .tab.on{background:color-mix(in srgb, var(--fg) 10%, transparent);color:var(--fg);font-weight:500}
-.tab.add{width:28px;padding:0;display:grid;place-items:center;color:var(--fg2)}
-.tab.add svg{width:14px;height:14px}
 .tools{margin-left:auto;display:flex;align-items:center;gap:4px}
 .tool{width:28px;height:28px;border-radius:7px;padding:6px;color:var(--fg2)}
 .tool:hover{background:color-mix(in srgb, var(--fg) 6%, transparent);color:var(--fg)}
@@ -532,7 +530,7 @@ body.light .modeseg button.on{color:var(--on-pc)}
 .pack .clr:active{transform:scale(.94)}
 
 /* 补 transition，让按下/松开不突兀 */
-.rail-item,.tool,.tab,.rail-skin,.tab.add{transition:transform .09s ease,background-color .15s,color .15s}
+.rail-item,.tool,.tab,.rail-skin{transition:transform .09s ease,background-color .15s,color .15s}
 .btn,.preset,.seedcard,.wbtn,.snav-item,.snav-back,.pack[data-app]{transition:transform .09s ease,background-color .15s,border-color .15s,color .15s}
 .recent .row{transition:background-color .12s}
 

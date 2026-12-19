@@ -14,68 +14,42 @@
       <div class="brand" title="Monet Glass">
         <svg viewBox="0 0 16 16" fill="none"><path d="M8 2.2l5.4 3.1v5.4L8 13.8 2.6 10.7V5.3L8 2.2z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.7" fill="currentColor"/></svg>
       </div>
-      <button class="rail-item on" data-view="概览" title="概览">
-        <svg viewBox="0 0 16 16" fill="none"><rect x="2.4" y="2.4" width="4.6" height="4.6" rx="1.2" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="2.4" width="4.6" height="4.6" rx="1.2" stroke="currentColor" stroke-width="1.3"/><rect x="2.4" y="9" width="4.6" height="4.6" rx="1.2" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="9" width="4.6" height="4.6" rx="1.2" stroke="currentColor" stroke-width="1.3"/></svg>
-      </button>
-      <button class="rail-item" data-view="文档" title="文档">
-        <svg viewBox="0 0 16 16" fill="none"><path d="M3.6 2.6h5.2l3.6 3.6v7.2H3.6V2.6z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M8.6 2.8v3.6h3.6" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
-      </button>
-      <button class="rail-item" data-view="数据" title="数据看板">
-        <svg viewBox="0 0 16 16" fill="none"><path d="M3.2 13V8.4M8 13V3.4M12.8 13V6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      </button>
-      <button class="rail-item" data-view="素材" title="素材库">
-        <svg viewBox="0 0 16 16" fill="none"><rect x="2.4" y="3.4" width="11.2" height="9.2" rx="1.6" stroke="currentColor" stroke-width="1.3"/><path d="M3.6 11.4l3.2-3 2.2 2 1.8-1.6 2 1.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <button class="rail-item" data-view="自动化" title="自动化">
-        <svg viewBox="0 0 16 16" fill="none"><path d="M8.9 2.4L4.4 8.9h3.1l-1 4.7 4.5-6.6H7.8l1.1-4.6z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
-      </button>
+      <!-- 导航按钮由 app.js renderNav() 按 window.MGS_DATA 渲染，这里不再写死 -->
     </div>
     <div class="rail-bottom">
       <button class="rail-skin" id="openSettings" title="外观与皮肤（Ctrl + ,）">
         <svg viewBox="0 0 16 16" fill="none"><path d="M5.7 3 L2.3 5.2 L2.3 7 L4.5 7 L4.5 13.1 L11.5 13.1 L11.5 7 L13.7 7 L13.7 5.2 L10.3 3" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>
       </button>
-      <div class="avatar">林</div>
+      <div class="avatar"></div>
     </div>
   </aside>
 
   <header class="tabbar">
     <div class="dots"><i></i><i></i><i></i></div>
-    <nav class="tabs">
-      <button class="tab on">概览</button>
-      <button class="tab">数据看板</button>
-      <button class="tab">素材库</button>
-      <button class="tab add">
-        <svg viewBox="0 0 14 14" fill="none"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-      </button>
-    </nav>
+    <nav class="tabs" id="tabNav"></nav>
     <div class="tools">
-      <button class="tool" title="搜索">
+      <button class="tool" id="toolSearch" title="搜索">
         <svg viewBox="0 0 16 16" fill="none"><circle cx="6.8" cy="6.8" r="4.6" stroke="currentColor" stroke-width="1.3"/><path d="M10.4 10.4L13.6 13.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
       </button>
-      <div class="avatar sm">林</div>
+      <div class="avatar sm"></div>
     </div>
   </header>
 
   <main class="main">
     <div class="greet">
-      <div class="date">周二 · 11 月 17 日</div>
-      <h1>下午好</h1>
+      <div class="date"></div>
+      <h1></h1>
     </div>
 
     <div class="cmd glass" data-solve="命令框">
       <svg viewBox="0 0 16 16" fill="none"><circle cx="6.8" cy="6.8" r="4.6" stroke="currentColor" stroke-width="1.3"/><path d="M10.4 10.4L13.6 13.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-      <input id="cmdInput" autocomplete="off" spellcheck="false" placeholder="搜索模块、项目，或输入命令">
+      <input id="cmdInput" autocomplete="off" spellcheck="false" placeholder="">
       <kbd>Ctrl K</kbd>
     </div>
 
     <div class="grid" id="modGrid"></div>
 
-    <div class="recent glass" data-solve="最近打开">
-      <div class="label">最近打开</div>
-      <div class="row"><span class="rt">Q4 增长看板</span><span class="rm">12 分钟前</span></div>
-      <div class="row"><span class="rt">客户分层模型</span><span class="rm">昨天</span></div>
-      <div class="row"><span class="rt">素材库 · 秋季 campaign</span><span class="rm">3 天前</span></div>
-    </div>
+    <div class="recent glass" data-solve="最近打开"></div>
 
     <div class="hint" id="hintBar"></div>
   </main>
@@ -211,6 +185,7 @@
 </div>
 
 <script src="mcu.iife.js"></script>
+<script src="demo-data.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
