@@ -1,0 +1,42 @@
+# Monet Glass Shell · debug 与模板基座
+
+## 目标
+把 `monet-glass-shell` 原型从「能演示」修到「可信赖的基座」：修掉基线体检发现的真实缺陷，把假内容收进可替换的数据层，补上可重复运行的回归测试，并同步文档。供后续作为 Electron 套壳前端的 UI 模板/风格化基座直接复用。
+
+## 约束
+- 不可妥协的：`ARCHITECTURE.md` 五条不变量（合成色算 CR ≥ 4.5 / 自动修正必须可见 / 槽偏移两端归零 / 明暗只跟系统与用户 / 模块不写颜色）
+- 保持原生 HTML/CSS/JS 零第三方依赖：不加框架、不加 npm 依赖树（测试仅用 Node 内置模块 + 本机 Chrome）
+- 只改源文件（`index.html` / `app.css` / `app.js` / `demo-data.js` 等），每次改完必须 `node build.js` 重建 `shell.html`
+- 视觉风格、布局、交互手感不重做；演示内容改为数据驱动但外观不变
+- 所有证据进 `EVIDENCE/`，完成必须附证据
+
+## 非目标
+- 不做 Electron 主进程/打包脚本/系统壁纸接口
+- 不接真实后端、不接本地文件系统持久化（仍用 localStorage / URL hash，接口留给宿主）
+- 不把核心算法拆成独立模块/不做组件框架化（`core.js` 拆分记入 DECISIONS D5 作为下一阶段候选）
+- 不处理 Q14（裸文字 3.94:1 是否加兜底，待用户判定，保持 open）
+
+## 任务分解
+| ID | 任务 | 验收标准（可检验） | 状态 | 证据 |
+|----|------|------------------|------|------|
+| T1 | 修 P0：启动读档且不覆盖存档（Q1）；裸文字模式崩溃（Q2） | ① 改参 `setUser('params','alpha',0.5)` → 刷新 → alpha 仍 0.5 且 localStorage 未被清空；② alpha=0 无异常抛出，`results.length===13`，12 个裸文字 + 1 个问候区；③ 刷新后 `slots`/`mode`/`seedMode` 仍恢复 | done | EVIDENCE/20261219-T4-smoke-test.txt §2 §3 |
+| T2 | 修 P1 与边界：Q3 边框残留、Q4 空格被吞、Q5 三入口落盘、Q6 clearUser 后种子复位、Q7 rail 滑杆量程、Q8 导航高亮一致、Q9 auto 持久化、Q10 导入 manualSeed、Q11 抬升边界 | 逐条断言：① 0→78% 后卡片 inline borderColor 为空、计算边框非透明；② 命令框聚焦按空格得到 `' '` 且不触发 comparing；焦点不在输入框时按住空格仍进 comparing、松开还原；③ 预设/色卡/取色策略点击后 localStorage 变化且刷新保持；④ 手选后 `clearUser()` → `seedMode==='ring'` 且 seed≠手选种子；⑤ rail 滑杆 `input.value==='-30'`、`min<=-30`；⑥ 点 rail「数据」与 tab「数据看板」双方同时高亮；点最近打开行按声明的 view 高亮；⑦ auto 关闭后刷新仍为关；⑧ 导入带 `manualSeed` 的包后 seed 为包内种子；⑨ a0≥0.95 抬升循环可达 alpha=1.0 且不误标 ok:false | done | EVIDENCE/20261219-T4-smoke-test.txt §2–§10；截图 20261219-T4-shot-02/03 |
+| T3 | 抽离可替换演示数据层（Q15、Q16 死按钮） | ① 新增 `demo-data.js`（`window.MGS_DATA`）：产品名/用户/导航/视图/最近打开全部集中于此，`index.html`/`app.js` 不再写死演示文案；② 导航由数据渲染，canonical view id 一套，无单向别名映射；③ `window.__glass.setData(d)` 可在运行时替换数据并重渲染；④ `.tab.add` 死按钮移除（遵循「不留假按钮」）；⑤ 13 项 solve 结果仍齐全、外观与 01 基线截图一致 | done | EVIDENCE/20261219-T4-smoke-test.txt §1 §8 §11；截图 20261219-T4-shot-01/06 |
+| T4 | 回归与构建：`test/smoke.js`（无头 Chrome CDP，零依赖）；强化 `verify.js`（Q13）；`build.js` 替换安全（Q12） | ① `node test/smoke.js` 一条命令跑完输出 PASS/FAIL，退出码 0，覆盖 T1–T3 全部断言；② `node verify.js` 覆盖 slotAlpha 端点、solveBare、solveGlass，常量取自 `app.js` 源码，失败退出码非 0；③ `build.js` 用函数替换且缺 marker 报错，重建后 `shell.html` 含 `demo-data.js` 内容 | done | EVIDENCE/20261219-T4-build-cmd.txt、20261219-T4-verify-cmd.txt、20261219-T4-smoke-test.txt |
+| T5 | 文档与证据收尾 | ① README/ARCHITECTURE/CONTRIBUTING/CHANGELOG 与新结构一致；② ISSUES 中 T1–T4 对应条目 answered/deferred 并写结论；③ DECISIONS 记录非显然取舍；④ `python protocol_check.py monet-glass-shell` 通过；⑤ EVIDENCE 存 smoke 输出、verify 输出、构建输出、修复后截图 | done | EVIDENCE/20261219-T5-protocol-check.txt、20261219-T4-*.txt、20261219-T4-shot-*.png |
+
+## 范围变更
+- 2026-12-19 用户确认：范围＝「修真 bug + 回归脚本 + 文档」；技术形态＝保持原生 JS/CSS 零依赖；演示内容＝「抽成可替换数据层」。原草案已含 T3，无范围缩减；`core.js` 拆分明确移出本轮（见 ISSUES Q17 / DECISIONS D5）。
+
+---
+
+## 阶段二：隐式不变量 / 硬编码 / 组件分类 / 联动审计（只读，2026-12-19）
+
+> 范围变更：新增只读审计阶段（不修改源码/产物）；新发现缺陷登记为 Q18–Q35（open），修复排期待用户拍板。
+
+| ID | 任务 | 验收标准（可检验） | 状态 | 证据 |
+|----|------|------------------|------|------|
+| T6 | 枚举隐式不变量并形式化/穷举/找反例 | 54 条不变量逐条判定（成立 25 / 条件成立 10 / 反例 18 / 未证 1）；合法域内 96 场景扫描 0 失败；每条反例可复现 | done | docs/UI-AUDIT.md §2；EVIDENCE/20261219-T6-audit-test.json、-mini-test.json、-extra-test.json |
+| T7 | 硬编码 UI 清单与必要性判定 | 列出 CSS/JS 全部硬编码（颜色/圆角/阴影/几何/配置/文案/测试）；给判定矩阵（保留 / 应 token 化 / 应数据化 / 删除）；发现 shadow 死控件与 radius 局部覆盖 | done | docs/UI-AUDIT.md §4；EVIDENCE/20261219-T6-count-test.json；audit-test B/C/P |
+| T8 | 组件分类与交互联动矩阵 | 5 主类 + 复合内容项 + 19 蓝图；实例盘点（45 button / 13 input / 3 纯指针行 / 3 拖拽行）；输入机制×控件覆盖矩阵；状态→控件表示覆盖表；29 条操作联动逐行判定 | done | docs/UI-AUDIT.md §5–§6；EVIDENCE/20261219-T6-count-test.json |
+| T9 | 协议收口 | Q18–Q35 登记（4 列格式）；DECISIONS D9；protocol_check 通过；证据归档并提供审计脚本 | done | EVIDENCE/20261219-T6-protocol-check.txt、EVIDENCE/probes-20261219/ |

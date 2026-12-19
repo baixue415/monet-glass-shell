@@ -1,0 +1,721 @@
+{
+  "A_url": {
+    "?wall=nope": {
+      "ready": false,
+      "errors": [
+        "TypeError: Cannot read properties of undefined (reading 'stops')"
+      ],
+      "info": {
+        "params": {
+          "alpha": 0.78,
+          "blur": 24,
+          "radius": 1,
+          "shadow": 1
+        },
+        "mode": "dark",
+        "n": 0,
+        "bad": 0,
+        "alphaShown": "78%",
+        "blurShown": "24 px",
+        "shadowShown": "柔",
+        "body": "",
+        "cards": 8,
+        "hint": ""
+      }
+    },
+    "?a=abc": {
+      "ready": true,
+      "errors": [],
+      "info": {
+        "params": {
+          "alpha": null,
+          "blur": 24,
+          "radius": 1,
+          "shadow": 1
+        },
+        "mode": "dark",
+        "n": 13,
+        "bad": 12,
+        "alphaShown": "NaN%",
+        "blurShown": "24 px",
+        "shadowShown": "柔",
+        "body": "",
+        "cards": 8,
+        "hint": "深色  ·  alpha NaN%  ·  blur 24px  ·  radius 1.0×  ·  裸文字 1 个  ·  自动补偿 12 个  ·  最低 13.4:1"
+      }
+    },
+    "?blur=abc": {
+      "ready": true,
+      "errors": [],
+      "info": {
+        "params": {
+          "alpha": 0.78,
+          "blur": null,
+          "radius": 1,
+          "shadow": 1
+        },
+        "mode": "dark",
+        "n": 13,
+        "bad": 0,
+        "alphaShown": "78%",
+        "blurShown": "NaN px",
+        "shadowShown": "柔",
+        "body": "",
+        "cards": 8,
+        "hint": "深色  ·  alpha 78%  ·  blur NaNpx  ·  radius 1.0×  ·  裸文字 1 个  ·  自动补偿 0 个  ·  最低 12.8:1"
+      }
+    },
+    "?r=abc": {
+      "ready": true,
+      "errors": [],
+      "info": {
+        "params": {
+          "alpha": 0.78,
+          "blur": 24,
+          "radius": null,
+          "shadow": 1
+        },
+        "mode": "dark",
+        "n": 13,
+        "bad": 0,
+        "alphaShown": "78%",
+        "blurShown": "24 px",
+        "shadowShown": "柔",
+        "body": "",
+        "cards": 8,
+        "hint": "深色  ·  alpha 78%  ·  blur 24px  ·  radius NaN×  ·  裸文字 1 个  ·  自动补偿 0 个  ·  最低 6.4:1"
+      }
+    },
+    "?mode=bogus": {
+      "ready": true,
+      "errors": [],
+      "info": {
+        "params": {
+          "alpha": 0.78,
+          "blur": 24,
+          "radius": 1,
+          "shadow": 1
+        },
+        "mode": "bogus",
+        "n": 13,
+        "bad": 0,
+        "alphaShown": "78%",
+        "blurShown": "24 px",
+        "shadowShown": "柔",
+        "body": "",
+        "cards": 8,
+        "hint": "深色  ·  alpha 78%  ·  blur 24px  ·  radius 1.0×  ·  裸文字 1 个  ·  自动补偿 0 个  ·  最低 6.4:1"
+      }
+    },
+    "?shadow=5": {
+      "ready": true,
+      "errors": [],
+      "info": {
+        "params": {
+          "alpha": 0.78,
+          "blur": 24,
+          "radius": 1,
+          "shadow": 1
+        },
+        "mode": "dark",
+        "n": 13,
+        "bad": 0,
+        "alphaShown": "78%",
+        "blurShown": "24 px",
+        "shadowShown": "柔",
+        "body": "",
+        "cards": 8,
+        "hint": "深色  ·  alpha 78%  ·  blur 24px  ·  radius 1.0×  ·  裸文字 1 个  ·  自动补偿 0 个  ·  最低 6.4:1"
+      }
+    },
+    "?auto=abc": {
+      "ready": true,
+      "errors": [],
+      "info": {
+        "params": {
+          "alpha": 0.78,
+          "blur": 24,
+          "radius": 1,
+          "shadow": 1
+        },
+        "mode": "dark",
+        "n": 13,
+        "bad": 0,
+        "alphaShown": "78%",
+        "blurShown": "24 px",
+        "shadowShown": "柔",
+        "body": "",
+        "cards": 8,
+        "hint": "深色  ·  alpha 78%  ·  blur 24px  ·  radius 1.0×  ·  裸文字 1 个  ·  自动补偿 0 个  ·  最低 6.4:1"
+      }
+    },
+    "?a=150": {
+      "ready": true,
+      "errors": [],
+      "info": {
+        "params": {
+          "alpha": 1,
+          "blur": 24,
+          "radius": 1,
+          "shadow": 1
+        },
+        "mode": "dark",
+        "n": 13,
+        "bad": 0,
+        "alphaShown": "100%",
+        "blurShown": "24 px",
+        "shadowShown": "柔",
+        "body": "opaque",
+        "cards": 8,
+        "hint": "深色  ·  alpha 100%  ·  blur 24px  ·  radius 1.0×  ·  裸文字 1 个  ·  自动补偿 0 个  ·  最低 8.2:1"
+      }
+    },
+    "?a=-5": {
+      "ready": true,
+      "errors": [],
+      "info": {
+        "params": {
+          "alpha": 0,
+          "blur": 24,
+          "radius": 1,
+          "shadow": 1
+        },
+        "mode": "dark",
+        "n": 13,
+        "bad": 1,
+        "alphaShown": "0%",
+        "blurShown": "24 px",
+        "shadowShown": "柔",
+        "body": "bare",
+        "cards": 8,
+        "hint": "深色  ·  alpha 0%  ·  blur 24px  ·  radius 1.0×  ·  裸文字 13 个  ·  自动补偿 0 个  ·  最低 3.9:1"
+      }
+    }
+  },
+  "B_shadow": {
+    "labels": [
+      "无",
+      "柔",
+      "悬浮"
+    ],
+    "rootShadow": "0 8px 24px rgba(0,0,0,.20)",
+    "changed_0_to_2": 0,
+    "changed_0_to_1": 0,
+    "total": 389,
+    "sampleShadows": [
+      "none",
+      "rgb(255, 182, 144) 0px 0px 0px 1px inset"
+    ]
+  },
+  "C_radius": {
+    "totalEls": 388,
+    "changedCount": 24,
+    "changedList": [
+      "cmd glass",
+      "card glass",
+      "ic",
+      "recent glass",
+      "row",
+      "pcard"
+    ],
+    "watchRes": {
+      ".card": {
+        "changed": true,
+        "r0": "0px",
+        "r1": "12px",
+        "r2": "24px"
+      },
+      ".cmd": {
+        "changed": true,
+        "r0": "0px",
+        "r1": "12px",
+        "r2": "24px"
+      },
+      ".recent": {
+        "changed": true,
+        "r0": "0px",
+        "r1": "12px",
+        "r2": "24px"
+      },
+      ".tab": {
+        "changed": false,
+        "r0": "7px",
+        "r1": "7px",
+        "r2": "7px"
+      },
+      ".rail-item": {
+        "changed": false,
+        "r0": "9px",
+        "r1": "9px",
+        "r2": "9px"
+      },
+      ".btn": {
+        "changed": false,
+        "r0": "8px",
+        "r1": "8px",
+        "r2": "8px"
+      },
+      ".preset": {
+        "changed": false,
+        "r0": "10px",
+        "r1": "10px",
+        "r2": "10px"
+      },
+      ".slots .rw": {
+        "changed": false,
+        "r0": "0px",
+        "r1": "0px",
+        "r2": "0px"
+      },
+      ".pcard": {
+        "changed": true,
+        "r0": "0px",
+        "r1": "12px",
+        "r2": "24px"
+      },
+      ".mini": {
+        "changed": false,
+        "r0": "9px",
+        "r1": "9px",
+        "r2": "9px"
+      },
+      ".mcard": {
+        "changed": false,
+        "r0": "3px",
+        "r1": "3px",
+        "r2": "3px"
+      },
+      ".seedcard": {
+        "changed": false,
+        "r1": "8px"
+      },
+      ".wbtn": {
+        "changed": false,
+        "r0": "9px",
+        "r1": "9px",
+        "r2": "9px"
+      },
+      ".snav-item": {
+        "changed": false,
+        "r0": "7px",
+        "r1": "7px",
+        "r2": "7px"
+      },
+      ".pack": {
+        "changed": false,
+        "r1": "8px"
+      },
+      ".seedcard .bars": {
+        "changed": false,
+        "r1": "0px"
+      },
+      ".avatar": {
+        "changed": false,
+        "r0": "50%",
+        "r1": "50%",
+        "r2": "50%"
+      },
+      ".brand": {
+        "changed": false,
+        "r0": "9px",
+        "r1": "9px",
+        "r2": "9px"
+      }
+    },
+    "rLg": "20.0px"
+  },
+  "D_manualSeg": {
+    "seedMode": "manual",
+    "manualSeed": 4287714614,
+    "btnsOn": [
+      "ring:false",
+      "cluster:false"
+    ],
+    "indTransform": "translateX(0%)",
+    "indLeftRel": 3,
+    "indW": 158,
+    "segW": 322,
+    "seedGridOn": [
+      false,
+      false,
+      false,
+      false
+    ],
+    "seedHex": "#915536"
+  },
+  "D_afterWall": {
+    "seedMode": "ring",
+    "manualSeed": 0,
+    "btnsOn": [
+      "ring:false",
+      "cluster:false"
+    ],
+    "indTransform": "translateX(0%)",
+    "seedGridOn": [
+      true,
+      false,
+      false,
+      false
+    ],
+    "seedHex": "#4A767E"
+  },
+  "E_preset": {
+    "afterMinimalShadow2": {
+      "presetOn": [
+        "minimal"
+      ],
+      "vShadow": "悬浮",
+      "params": {
+        "alpha": 1,
+        "blur": 0,
+        "radius": 0,
+        "shadow": 2
+      },
+      "cssShadowVar": "0 16px 40px rgba(0,0,0,.32)"
+    },
+    "afterBalancedShadow0": {
+      "presetOn": [
+        "balanced"
+      ],
+      "vShadow": "无",
+      "params": {
+        "alpha": 0.78,
+        "blur": 24,
+        "radius": 1,
+        "shadow": 0
+      }
+    }
+  },
+  "F_filter": {
+    "before": {
+      "results": 13,
+      "aaRows": 13
+    },
+    "afterFilter": {
+      "visibleCards": 1,
+      "results": 13,
+      "aaRows": 13
+    },
+    "afterFilterResize": {
+      "results": 6,
+      "aaRows": 6,
+      "names": [
+        "侧栏 · surface.rail",
+        "标签栏 · surface.nav",
+        "模块 数据看板",
+        "命令框",
+        "最近打开",
+        "问候区 · 裸文字"
+      ]
+    },
+    "afterClear": {
+      "visibleCards": 8,
+      "results": 6,
+      "aaRows": 6
+    },
+    "afterViewSwitch": {
+      "inputValue": "数据",
+      "visibleCards": 4,
+      "totalCards": 4,
+      "cardNames": [
+        "全部素材",
+        "最近上传",
+        "图片",
+        "模板"
+      ],
+      "hadFilteredBefore": 0
+    }
+  },
+  "G_keys": {
+    "activeId": "cmdInput",
+    "activeTag": "INPUT",
+    "settingsHidden": false,
+    "backgroundFocusableCount": 19,
+    "backgroundFocusableIds": [
+      "rail-item on",
+      "rail-item",
+      "rail-item",
+      "rail-item",
+      "rail-item",
+      "openSettings",
+      "tab on",
+      "tab"
+    ],
+    "recentRowTabIndex": -1,
+    "recentRowRole": null,
+    "uploadLabelTabIndex": -1,
+    "uploadInputHidden": true
+  },
+  "H_reorder": {
+    "before": {
+      "alpha": 0.5,
+      "userCount": 1
+    },
+    "order": [
+      "base",
+      "user",
+      "app"
+    ],
+    "alpha": 0.78,
+    "userStillHasAlpha": 0.5,
+    "covers": [
+      "surface.rail<-基础 · 深色",
+      "surface.nav<-基础 · 深色",
+      "surface.card<-基础 · 深色",
+      "control.input<-基础 · 深色",
+      "surface.list<-基础 · 深色"
+    ],
+    "packs": [
+      "base:on",
+      "user:on",
+      "app:on"
+    ]
+  },
+  "I_badPack": {
+    "state": {
+      "mode": "weird",
+      "seedMode": "weird",
+      "params": {
+        "alpha": 0.7,
+        "blur": 24,
+        "radius": 0,
+        "shadow": 1.5,
+        "unknownParam": 9
+      },
+      "slots": {
+        "nav": 0.16,
+        "card": -0.2,
+        "cmd": -0.06,
+        "list": -0.16,
+        "rail": 9,
+        "bogus": 5
+      }
+    },
+    "vShadow": "",
+    "rootShadow": "none",
+    "modeSeg": {
+      "btnsOn": [
+        "dark:false",
+        "light:false",
+        "system:false"
+      ],
+      "indTransform": "translateX(0%)"
+    },
+    "seedSeg": {
+      "btnsOn": [
+        "ring:false",
+        "cluster:false"
+      ],
+      "indTransform": "translateX(0%)"
+    },
+    "railSlider": {
+      "value": "40",
+      "min": "-40",
+      "actual": 9,
+      "shown": "100%"
+    },
+    "bodyClass": "",
+    "packs": [
+      "我的覆盖",
+      "坏包",
+      "玻璃增强",
+      "基础 · 深色"
+    ]
+  },
+  "J_storage": {
+    "badWall": {
+      "ready": false,
+      "errors": [
+        "TypeError: Cannot read properties of undefined (reading 'stops')"
+      ],
+      "body": "",
+      "cards": 8,
+      "title": "Monet Glass · 原型"
+    },
+    "poisoned": {
+      "ready": true,
+      "errors": [],
+      "info": {
+        "params": {
+          "alpha": "abc",
+          "blur": "x",
+          "radius": 1,
+          "shadow": 1.5
+        },
+        "slots": {
+          "nav": 0.16,
+          "card": -0.14,
+          "cmd": -0.06,
+          "list": -0.16,
+          "rail": 9,
+          "bogus": 3
+        },
+        "mode": "weird",
+        "seedMode": "weird",
+        "view": "概览",
+        "n": 13,
+        "bad": 12,
+        "body": "",
+        "hint": "深色  ·  alpha NaN%  ·  blur xpx  ·  radius 1.0×  ·  裸文字 1 个  ·  自动补偿 12 个  ·  最低 13.4:1",
+        "packs": [
+          "user",
+          "user",
+          "app",
+          "base"
+        ],
+        "dupOrder": [
+          "user",
+          "user",
+          "app",
+          "base"
+        ]
+      }
+    }
+  },
+  "K_data": {
+    "missingView": {
+      "h1": "",
+      "date": "",
+      "cards": 0,
+      "view": "x",
+      "results": 3
+    },
+    "badMods": {
+      "thrown": "(list || []).map is not a function",
+      "stack": [
+        "TypeError: (list || []).map is not a function",
+        "    at renderModules (http://127.0.0.1:61372/shell.html:2148:30)"
+      ]
+    },
+    "emptyModsMini": {
+      "miniCardBg": "rgba(0, 0, 0, 0)",
+      "miniCardBorder": "rgba(0, 0, 0, 0)",
+      "results": [
+        "侧栏 · surface.rail",
+        "标签栏 · surface.nav",
+        "命令框",
+        "问候区 · 裸文字"
+      ],
+      "recentDisplay": "none"
+    }
+  },
+  "L_aafoot": {
+    "footColor": "rgb(15, 122, 90)",
+    "footBg": "rgba(93, 202, 165, 0.12)",
+    "warnVar": "#A96300",
+    "bgVar": "#fffbff",
+    "contrastFootOnBg": 5.19,
+    "contrastWarnOnBg": 4.58,
+    "footClass": "aafoot good",
+    "text": "1 个控件为裸文字模式（无底板），仅靠前景色达标 · 最低 6.27:1"
+  },
+  "M_sweep": {
+    "cases": 96,
+    "fails": [
+      "dark a=0 blur=0 auto=true bareEls 12 vs 13",
+      "dark a=0 blur=0 auto=false bareEls 12 vs 13",
+      "dark a=0 blur=24 auto=true bareEls 12 vs 13",
+      "dark a=0 blur=24 auto=false bareEls 12 vs 13",
+      "dark a=0.01 blur=0 auto=true bareEls 12 vs 13",
+      "dark a=0.01 blur=0 auto=false bareEls 12 vs 13",
+      "dark a=0.01 blur=24 auto=true bareEls 12 vs 13",
+      "dark a=0.01 blur=24 auto=false bareEls 12 vs 13",
+      "dark a=0.02 blur=0 auto=true bareEls 11 vs 12",
+      "dark a=0.02 blur=0 auto=false bareEls 11 vs 12",
+      "dark a=0.02 blur=24 auto=true bareEls 11 vs 12",
+      "dark a=0.02 blur=24 auto=false bareEls 11 vs 12",
+      "dark a=0.03 blur=0 auto=true bareEls 10 vs 11",
+      "dark a=0.03 blur=0 auto=false bareEls 10 vs 11",
+      "dark a=0.03 blur=24 auto=true bareEls 10 vs 11",
+      "dark a=0.03 blur=24 auto=false bareEls 10 vs 11",
+      "dark a=0.05 blur=0 auto=true bareEls 2 vs 3",
+      "dark a=0.05 blur=0 auto=false bareEls 2 vs 3",
+      "dark a=0.05 blur=24 auto=true bareEls 2 vs 3",
+      "dark a=0.05 blur=24 auto=false bareEls 2 vs 3"
+    ],
+    "failCount": 96,
+    "mixAt004": [
+      "侧栏:bare",
+      "标签栏:glass",
+      "模块:bare",
+      "模块:bare",
+      "模块:bare",
+      "模块:bare",
+      "模块:bare",
+      "模块:bare",
+      "模块:bare",
+      "模块:bare",
+      "命令框:glass",
+      "最近打开:bare",
+      "问候区:bare"
+    ],
+    "aaFootAt004": "1 个控件不达标。已关闭自动补偿，保持你设定的不透明度。",
+    "hintAt004": "深色  ·  alpha 4%  ·  blur 24px  ·  radius 1.0×  ·  裸文字 11 个  ·  自动补偿关（最低 3.9:1 · 1 处不达标）"
+  },
+  "N_wall": {
+    "hasImg": false,
+    "lsWall": null,
+    "wbtnOn": [],
+    "afterReload": {
+      "img": false,
+      "wbtnOn": [
+        "sunset"
+      ],
+      "seedHex": "ff925e42"
+    }
+  },
+  "O_smokeCoupling": {
+    "demoStringsInSmoke": [
+      "Monet Glass",
+      "下午好",
+      "周二 · 11 月 17 日",
+      "Q4 增长看板",
+      "概览,文档,数据,素材,自动化",
+      "数据:数据看板",
+      "搜索模块、项目，或输入命令",
+      "林,林"
+    ],
+    "count": 8,
+    "eq13Count": 12
+  },
+  "P_cfg": {
+    "dataAppSelectors": 4,
+    "hasWallpaperId": false,
+    "hasScrimId": false,
+    "hasCmdPh": false,
+    "unusedVars": [
+      "--drawer",
+      "--btn",
+      "--on-primary",
+      "--r-lg",
+      "--shadow",
+      "--accent-soft"
+    ],
+    "slotKeysInAppJs": [
+      [
+        "SLOT_ROWS",
+        2
+      ],
+      [
+        "surface.rail",
+        3
+      ],
+      [
+        "surface.card",
+        2
+      ],
+      [
+        "control.input",
+        2
+      ],
+      [
+        "surface.list",
+        2
+      ]
+    ],
+    "wallsColors": {
+      "WALLS": 3,
+      "WG": 3
+    }
+  }
+}

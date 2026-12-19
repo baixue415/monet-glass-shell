@@ -1,0 +1,223 @@
+{
+  "S1_modeSeg": {
+    "n": "3",
+    "segW": 748,
+    "indW": 247.328125,
+    "indLeft": 3,
+    "transition": "transform 0.2s cubic-bezier(0.22, 0.8, 0.2, 1)",
+    "btns": [
+      {
+        "t": "深色",
+        "w": 248.65625,
+        "on": true,
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(255, 219, 202)"
+      },
+      {
+        "t": "浅色",
+        "w": 248.671875,
+        "on": false,
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(228, 198, 183)"
+      },
+      {
+        "t": "跟随系统",
+        "w": 248.671875,
+        "on": false,
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(228, 198, 183)"
+      }
+    ]
+  },
+  "S2_slotTable": [
+    {
+      "slot": "rail",
+      "input": "-18",
+      "shown": "57%",
+      "actual": -0.3
+    },
+    {
+      "slot": "nav",
+      "input": "16",
+      "shown": "89%",
+      "actual": 0.16
+    },
+    {
+      "slot": "card",
+      "input": "-14",
+      "shown": "68%",
+      "actual": -0.14
+    },
+    {
+      "slot": "cmd",
+      "input": "-6",
+      "shown": "74%",
+      "actual": -0.06
+    },
+    {
+      "slot": "list",
+      "input": "-16",
+      "shown": "67%",
+      "actual": -0.16
+    }
+  ],
+  "S3_click_light_mode": {
+    "bodyLight": true,
+    "mode": "light",
+    "indTransform": "translateX(100%)",
+    "ls": "{\"v\":1,\"params\":{},\"slots\":{},\"mode\":\"light\",\"seedMode\":null,\"manualSeed\":0,\"order\":[\"user\",\"app\",\"base\"],\"custom\":[],\"enabled\":{\"app\":true,\"base\":true},\"wall\":\"sunset\",\"view\":\"概览\"}"
+  },
+  "S4_bare_results": [
+    {
+      "n": "侧栏 · surface.rail",
+      "mode": "bare",
+      "ratio": 9.3,
+      "ok": true,
+      "tone": 95,
+      "F": "#fbeee9"
+    },
+    {
+      "n": "标签栏 · surface.nav",
+      "mode": "bare",
+      "ratio": 16.76,
+      "ok": true,
+      "tone": 95,
+      "F": "#fbeee9"
+    },
+    {
+      "n": "模块 概览面板",
+      "mode": "bare",
+      "ratio": 11.89,
+      "ok": true,
+      "tone": 95,
+      "F": "#fbeee9"
+    },
+    {
+      "n": "模块 数据看板",
+      "mode": "bare",
+      "ratio": 10.06,
+      "ok": true,
+      "tone": 95,
+      "F": "#fbeee9"
+    },
+    {
+      "n": "模块 素材库",
+      "mode": "bare",
+      "ratio": 8.77,
+      "ok": true,
+      "tone": 95,
+      "F": "#fbeee9"
+    },
+    {
+      "n": "模块 任务流",
+      "mode": "bare",
+      "ratio": 9.04,
+      "ok": true,
+      "tone": 95,
+      "F": "#fbeee9"
+    },
+    {
+      "n": "模块 客户档案",
+      "mode": "bare",
+      "ratio": 8.62,
+      "ok": true,
+      "tone": 95,
+      "F": "#fbeee9"
+    },
+    {
+      "n": "模块 报表中心",
+      "mode": "bare",
+      "ratio": 6.86,
+      "ok": true,
+      "tone": 95,
+      "F": "#fbeee9"
+    },
+    {
+      "n": "模块 自动化",
+      "mode": "bare",
+      "ratio": 5.58,
+      "ok": true,
+      "tone": 95,
+      "F": "#fbeee9"
+    },
+    {
+      "n": "模块 系统设置",
+      "mode": "bare",
+      "ratio": 5.84,
+      "ok": true,
+      "tone": 95,
+      "F": "#fbeee9"
+    },
+    {
+      "n": "命令框",
+      "mode": "bare",
+      "ratio": 12.97,
+      "ok": true,
+      "tone": 95,
+      "F": "#fbeee9"
+    },
+    {
+      "n": "最近打开",
+      "mode": "bare",
+      "ratio": 3.94,
+      "ok": false,
+      "tone": 10,
+      "F": "#201a18"
+    },
+    {
+      "n": "问候区 · 裸文字",
+      "mode": "bare",
+      "ratio": 14.4,
+      "ok": true,
+      "tone": 95,
+      "F": "#fbeee9"
+    }
+  ],
+  "S5_clear_after_manual": {
+    "ringHex": "ff935e42",
+    "manual": {
+      "seed": 4279110938,
+      "seedMode": "manual",
+      "manualSeed": 4279110938,
+      "manualHex": "ff0e0d1a"
+    },
+    "cleared": {
+      "seed": 4279110938,
+      "seedMode": "ring",
+      "manualSeed": 0,
+      "palHex": "ff0e0d1a"
+    },
+    "stuckAtManualSeed": true
+  },
+  "S6_import_pack": {
+    "packs": [
+      "user|我的覆盖|未使用",
+      "imp1797646330128|高对比·低模糊|.2 · 启用",
+      "app|玻璃增强|v0.4 · 启用",
+      "base|基础 · 深色|v1.2 · 内置"
+    ],
+    "covers": [
+      "surface.rail<-高对比·低模糊 -18%",
+      "surface.nav<-高对比·低模糊 +5%",
+      "surface.card<-高对比·低模糊 -6%",
+      "control.input<-玻璃增强 -6%",
+      "surface.list<-高对比·低模糊 -8%"
+    ],
+    "params": {
+      "alpha": 0.92,
+      "blur": 6,
+      "radius": 1,
+      "shadow": 1
+    },
+    "ls": "{\"v\":1,\"params\":{},\"slots\":{},\"mode\":null,\"seedMode\":null,\"manualSeed\":0,\"order\":[\"user\",\"imp1797646330128\",\"app\",\"base\"],\"custom\":[{\"id\":\"imp1797646330128\",\"name\":\"高对比·低模糊\",\"version\":\".2\",\"builtin\":false,\"enabled\":true,\"mode\":null,\"seedMode\":null,\"params\":{\"alpha\":0.92,\"blur\":6},\"slots\":{\"rail\":-0.18,\"nav\":0.05,\"card\":-0.06,\"list\":-0.08}}],\"enabled\":{\"app\":true,\"base\":true},\"wall\":\"sunset\",\"view\":\"概览\"}"
+  },
+  "S7_xss_check": {
+    "xss": false,
+    "imgInList": false,
+    "lastPackName": [
+      "我的覆盖",
+      "<img src=x onerror=\"window.__xss=1\">"
+    ]
+  },
+  "errors": []
+}

@@ -1,0 +1,49 @@
+{
+ "spaceLostKeyup": {
+  "afterDown": {
+   "comparing": true,
+   "alpha": "78%",
+   "shownAlpha": 1
+  },
+  "afterBlur": {
+   "comparing": true,
+   "alpha": 1,
+   "label": "78%"
+  },
+  "afterOpenSettings": {
+   "comparing": true,
+   "alpha": 1,
+   "sliderVal": "78"
+  }
+ },
+ "modeBogus": {
+  "mode": "bogus",
+  "active": "bogus",
+  "btnsOn": [
+   "dark:false",
+   "light:false",
+   "system:false"
+  ],
+  "ind": "translateX(0%)",
+  "light": false
+ },
+ "alphaAbc": {
+  "alpha": null,
+  "sample": {
+   "name": "模块 概览面板",
+   "ratio": 13.440738732955571,
+   "ok": false,
+   "adjusted": true,
+   "rcAlpha": 1
+  },
+  "all": [
+   "13.4:false",
+   "13.4:false",
+   "13.4:false",
+   "13.4:false"
+  ],
+  "hint": "深色  ·  alpha NaN%  ·  blur 24px  ·  radius 1.0×  ·  裸文字 1 个  ·  自动补偿 12 个  ·  最低 13.4:1",
+  "aaFoot": "12 个控件即使抬到 100% 仍不达标，已按最接近方案输出。",
+  "aaFirst": "侧栏 · surface.rail13.44:1 · 未达标"
+ }
+}

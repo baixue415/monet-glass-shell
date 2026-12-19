@@ -1,0 +1,73 @@
+{
+ "buttonsTotal": 45,
+ "kinds": {
+  "rail-item on": 1,
+  "rail-item": 4,
+  "rail-skin": 1,
+  "tab on": 1,
+  "tab": 2,
+  "tool": 1,
+  "card glass": 8,
+  "snav-item on": 1,
+  "snav-item": 5,
+  "snav-back": 1,
+  "btn": 2,
+  "btn primary": 1,
+  "wbtn on": 1,
+  "wbtn": 2,
+  "clr": 1,
+  "on": 2,
+  "button": 3,
+  "preset": 3,
+  "preset on": 1,
+  "seedcard on": 1,
+  "seedcard": 3
+ },
+ "inputsByType": {
+  "text": 1,
+  "file": 2,
+  "checkbox": 1,
+  "range": 9
+ },
+ "nav": {
+  "railItems": 5,
+  "tabs": 3,
+  "snav": 6,
+  "back": 1
+ },
+ "surfaces": {
+  "cards": 8,
+  "glass": 10,
+  "pcard": 3,
+  "sections": 6
+ },
+ "choiceCards": {
+  "preset": 4,
+  "seedcard": 4,
+  "wbtn": 4
+ },
+ "ranges": {
+  "global": 4,
+  "slots": 5
+ },
+ "segmented": {
+  "groups": 2,
+  "options": 5
+ },
+ "displays": {
+  "slidersLabels": 4,
+  "aaRows": 13,
+  "palSwatches": 5,
+  "seedBars": 16,
+  "coverRows": 5,
+  "packRows": 3,
+  "avatar": 2,
+  "dots": 3,
+  "kbd": 1,
+  "notes": 3
+ },
+ "hiddenInputs": {
+  "fileInHidden": true,
+  "packInHidden": true
+ }
+}

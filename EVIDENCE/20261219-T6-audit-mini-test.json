@@ -1,0 +1,98 @@
+{
+ "seedHighlight": {
+  "before": {
+   "seeds": [
+    "4287848002|seedcard on",
+    "4287188786|seedcard",
+    "4279308058|seedcard",
+    "4280293150|seedcard"
+   ]
+  },
+  "afterClick": {
+   "manualSeed": 4287188786,
+   "manualSeedType": "number",
+   "seedMode": "manual",
+   "cards": [
+    "4287848002|seedcard",
+    "4287714614|seedcard",
+    "4279636507|seedcard",
+    "4280687136|seedcard"
+   ],
+   "eq": [
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  "afterTick": {
+   "cards": [
+    "4287848002|seedcard",
+    "4287714614|seedcard",
+    "4279636507|seedcard",
+    "4280687136|seedcard"
+   ],
+   "manualSeed": 4287188786
+  },
+  "afterReload": {
+   "manualSeed": 4287188786,
+   "cards": [
+    "4287848002|seedcard",
+    "4287714870|seedcard",
+    "4279110938|seedcard",
+    "4280227613|seedcard"
+   ],
+   "seedSegOn": [
+    "ring:false",
+    "cluster:false"
+   ],
+   "ind": "translateX(0%)"
+  }
+ },
+ "aafootWarn": {
+  "footClass": "aafoot",
+  "color": "rgb(239, 159, 39)",
+  "bg": "rgba(239, 159, 39, 0.12)",
+  "warnVar": "#A96300",
+  "bgVar": "#fffbff",
+  "contrastVsBg": 2.12,
+  "contrastWarnVsBg": 4.58,
+  "text": "11 个控件不达标。已关闭自动补偿，保持你设定的不透明度。",
+  "hint": "浅色  ·  alpha 12%  ·  blur 24px  ·  radius 1.0×  ·  裸文字 2 个  ·  自动补偿关（最低 1.3:1 · 11 处不达标）"
+ },
+ "sweep2": {
+  "cases": 96,
+  "failCount": 0,
+  "fails": []
+ },
+ "wallGradientPersist": {
+  "wbtnOn": [
+   "sea"
+  ],
+  "lsWall": "sea"
+ },
+ "exportSample": {
+  "alerted": false,
+  "head": null
+ },
+ "mixedFoot": {
+  "modes": [
+   "侧栏:bare",
+   "标签栏:glass",
+   "模块:bare",
+   "模块:bare",
+   "模块:bare",
+   "模块:bare",
+   "模块:bare",
+   "模块:bare",
+   "模块:bare",
+   "模块:bare",
+   "命令框:glass",
+   "最近打开:bare",
+   "问候区:bare"
+  ],
+  "aaFoot": "1 个控件即使抬到 100% 仍不达标，已按最接近方案输出。",
+  "aaFootClass": "aafoot",
+  "hint": "深色  ·  alpha 4%  ·  blur 24px  ·  radius 1.0×  ·  裸文字 11 个  ·  自动补偿 0 个  ·  最低 3.9:1"
+ }
+}

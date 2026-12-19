@@ -1,0 +1,170 @@
+{
+  "A_initial": {
+    "params": {
+      "alpha": 0.78,
+      "blur": 24,
+      "radius": 1,
+      "shadow": 1
+    },
+    "slots": {
+      "nav": 0.16,
+      "card": -0.14,
+      "cmd": -0.06,
+      "list": -0.16,
+      "rail": -0.3
+    },
+    "mode": "dark",
+    "seedMode": "ring",
+    "seedHex": "ff935e42",
+    "results": 13,
+    "names": [
+      "侧栏 · surface.rail",
+      "标签栏 · surface.nav",
+      "模块 概览面板",
+      "模块 数据看板",
+      "模块 素材库",
+      "模块 任务流",
+      "模块 客户档案",
+      "模块 报表中心",
+      "模块 自动化",
+      "模块 系统设置",
+      "命令框",
+      "最近打开",
+      "问候区 · 裸文字"
+    ],
+    "minCR": 6.39,
+    "adjusted": []
+  },
+  "A_errors_after_load": [],
+  "B_ls_after_set": "{\"v\":1,\"params\":{\"alpha\":0.5},\"slots\":{},\"mode\":null,\"seedMode\":null,\"manualSeed\":0,\"order\":[\"user\",\"app\",\"base\"],\"custom\":[],\"enabled\":{\"app\":true,\"base\":true},\"wall\":\"sunset\",\"view\":\"概览\"}",
+  "B_after_reload": {
+    "alpha": 0.78,
+    "ls": "{\"v\":1,\"params\":{},\"slots\":{},\"mode\":null,\"seedMode\":null,\"manualSeed\":0,\"order\":[\"user\",\"app\",\"base\"],\"custom\":[],\"enabled\":{\"app\":true,\"base\":true},\"wall\":\"sunset\",\"view\":\"概览\"}"
+  },
+  "C_alpha0": {
+    "thrown": "Cannot read properties of null (reading 'r')",
+    "stack": "TypeError: Cannot read properties of null (reading 'r')"
+  },
+  "C_after_alpha0": {
+    "bodyBare": true,
+    "bareEls": 12,
+    "cardBg": "transparent",
+    "cardClass": "card glass bare-el",
+    "results": 13,
+    "ls": "{\"v\":1,\"params\":{},\"slots\":{},\"mode\":null,\"seedMode\":null,\"manualSeed\":0,\"order\":[\"user\",\"app\",\"base\"],\"custom\":[],\"enabled\":{\"app\":true,\"base\":true},\"wall\":\"sunset\",\"view\":\"概览\"}"
+  },
+  "C_back_to_078": {
+    "thrown": null,
+    "bareEls": 0,
+    "cardInlineBorder": "transparent",
+    "cardComputedBorder": "rgba(0, 0, 0, 0)",
+    "cardBg": "rgba(68, 60, 57, 0.682)"
+  },
+  "C_errors": [],
+  "D_space_in_input": {
+    "comparing": false,
+    "inputValue": "",
+    "labelAlpha": "78%",
+    "active": "cmdInput"
+  },
+  "E_clear_flow": {
+    "fresh": {
+      "seedMode": "ring",
+      "seedHex": "ff925e42"
+    },
+    "cluster": {
+      "seedMode": "cluster",
+      "seedHex": "ff935737"
+    },
+    "afterClear": {
+      "seedMode": "ring",
+      "seedHex": "ff925636"
+    }
+  },
+  "F_slot_table": {
+    "inputValue": "-18",
+    "inputMin": "-18",
+    "inputMax": "18",
+    "actualOffset": -0.3,
+    "shownActual": "57%"
+  },
+  "G_seedcard_click": {
+    "n": 4,
+    "manualSeed": 4279308058,
+    "seedMode": "manual",
+    "ls": "{\"v\":1,\"params\":{},\"slots\":{},\"mode\":null,\"seedMode\":null,\"manualSeed\":0,\"order\":[\"user\",\"app\",\"base\"],\"custom\":[],\"enabled\":{\"app\":true,\"base\":true},\"wall\":\"sunset\",\"view\":\"概览\"}"
+  },
+  "G_preset_click": {
+    "alpha": 1,
+    "ls": "{\"v\":1,\"params\":{},\"slots\":{},\"mode\":null,\"seedMode\":null,\"manualSeed\":0,\"order\":[\"user\",\"app\",\"base\"],\"custom\":[],\"enabled\":{\"app\":true,\"base\":true},\"wall\":\"sunset\",\"view\":\"概览\"}"
+  },
+  "G_seedSeg_click": {
+    "seedMode": "cluster",
+    "ls": "{\"v\":1,\"params\":{},\"slots\":{},\"mode\":null,\"seedMode\":null,\"manualSeed\":0,\"order\":[\"user\",\"app\",\"base\"],\"custom\":[],\"enabled\":{\"app\":true,\"base\":true},\"wall\":\"sunset\",\"view\":\"概览\"}"
+  },
+  "H_rail_click_data": {
+    "view": "数据",
+    "railOn": [
+      "数据"
+    ],
+    "tabOn": [],
+    "h1": "数据"
+  },
+  "H_tab_click_second": {
+    "view": "数据看板",
+    "railOn": [
+      "数据"
+    ],
+    "tabOn": [
+      "数据看板"
+    ],
+    "h1": "数据看板"
+  },
+  "H_recent_click": {
+    "view": "Q4 增长看板",
+    "railOn": [],
+    "tabOn": [],
+    "h1": "Q4 增长看板"
+  },
+  "I_light": {
+    "bodyLight": true,
+    "count": 13,
+    "bad": [],
+    "minCR": 6.27,
+    "bodyBg": "rgb(255, 251, 255)"
+  },
+  "I_errors": [],
+  "J_settings_open": {
+    "hidden": false,
+    "display": "grid",
+    "innerH": 1324,
+    "clientH": 900,
+    "results": 13,
+    "aaCount": 13,
+    "aaFoot": "1 个控件为裸文字模式（无底板），仅靠前景色达标 · 最低 6.39:1"
+  },
+  "J_stub": {
+    "title": "壁纸",
+    "stubHidden": false,
+    "rightHidden": true,
+    "h2": "壁纸",
+    "actDisplay": "none",
+    "storeInfo": "存储方式：localStorage（设置会保存在本机） · 刷新后不丢，换链接或换浏览器会丢。"
+  },
+  "J_after_close": {
+    "settingsHidden": true,
+    "sectionsVisible": 6
+  },
+  "K_debug": {
+    "debugClass": true,
+    "hint": "深色  ·  alpha 78%  ·  blur 24px  ·  radius 1.0×  ·  裸文字 1 个  ·  自动补偿 0 个  ·  最低 6.4:1",
+    "hintDisplay": "block"
+  },
+  "L_narrow": {
+    "mainScrollH": 847,
+    "mainClientH": 656,
+    "greetTop": 72,
+    "cols": "324px 324px"
+  },
+  "errors_total": []
+}

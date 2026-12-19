@@ -1,0 +1,6 @@
+# node build.js  (2026-12-19 10:29)
+✓ shell.html 生成：199.6 KB（源 7.0 KB）
+  style    : 23.5 KB
+  demo-data: 2.0 KB
+  app.js   : 59.2 KB
+  MCU      : 107.9 KB
