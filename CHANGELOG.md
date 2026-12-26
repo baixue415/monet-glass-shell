@@ -5,6 +5,24 @@
 
 ---
 
+## 2026-12-26 · M4b：标准件反馈替换·第一批（49 角色 + Kit toast / 确认对话框）
+
+**做了什么**
+- `apply()` 第 2 阶段新增 **`writeRoles()`**：`SchemeTonalSpot(S.hct, dark, 0) → MaterialDynamicColors` 把 **49 个 `--md-sys-color-*`** 写进 `:root`（与 monet-ui-kit theme.apply 同源），随种子 / 明暗 / 壁纸换肤实时刷新；`colorScheme` 同步。
+- vendor 引入 kit 的 `monet-kit.js`（纯净库，无图鉴）+ `tokens.css` + `kit.css`（`build.js` 内联，+346KB）；`boot()` 里 `MonetKitLib.start(document)` 绑定标准件。
+- **4 处原生 alert 全部下岗**：导出复制 → success toast（剪贴板拒绝 → warning）；导入失败（非 JSON / 非包定义 / 缺内容 / 缺 id）→ error toast，前两类带「重试」action（重置 input 后重开文件选择）；壁纸读取失败 → error toast。
+- **破坏性操作补确认对话框**（Kit `[data-m-dialog]` 标准件 + `confirmAction()` 动态文案）：「恢复推荐值」「清除我的覆盖」先弹确认（danger 按钮），取消不执行、确认后执行并出 success toast。
+- `test/smoke.js` 108 → **119**：49 角色写入、MonetKitLib 可用、hook `window.alert` 全程 0 次、error/success toast、确认对话框打开 / 取消保留 / 确认执行、恢复推荐值两步化。
+
+**为什么这么定**
+- 只写 49 角色、不调 kit `createTheme()`：壳已有自己的三层包引擎与 `apply()` 管线，两套主题运行时并存会打架；角色由壳的 seed / mode 驱动，Kit 标准件只消费变量。
+- alert → toast 不换 UI 结构：87 条旧断言与 DOM 强耦合，本切片只动反馈出口，控件级替换（select / menu）留给后半程。
+- start() 必须在 boot()（DOM 就绪）里调：脚本解析期调用会漏绑尚未解析的 `#dlg-confirm`（首个探针里对话框 state 一直为 null 的根因）。
+
+**验收**：`npm run check` 全绿 —— verify **5,279** ✓、smoke **119** ✓（108+11）、`shell.html` 559.1 KB（+kit 346KB）。
+
+---
+
 ## 2026-12-26 · M4d：持久化 schema v2 / 迁移器 / 三入口共用净化（Q26–Q28）
 
 **做了什么**

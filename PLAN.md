@@ -78,7 +78,7 @@
 |----|------|------------------|------|------|
 | T10 | M4a 引擎统一：求解数学单源到 `vendor/core.js`（monet-ui-kit v0.4.0 core 副本），app.js 薄适配，verify.js 直接加载同一实现 | `npm run check` 全绿：verify **5,279** ✓（断言数不变）、smoke 87 → **88**（+ MGS_CORE 单源断言）；app.js 不再含 solveGlass/solveBare/slotAlpha 实现；ARCHITECTURE 技术债表核销 | done | CHANGELOG「2026-12-26 · M4a」条目；DECISIONS D12；ISSUES Q17 answered |
 | T11 | M4d 持久化 schema/迁移（R1）：`mgs.state.v2` + v1→v2 迁移器 + sanitize（URL #s= 与 .pack 共用） | `npm run check` 全绿：verify 5,279 ✓、smoke 88 → **108**（+20：迁移 / 坏档回退 / URL 净化 / 导入净化 / setData 原子）；Q26–Q28 answered | done | CHANGELOG「2026-12-26 · M4d」条目；DECISIONS D13；ISSUES Q26/Q27/Q28 |
-| T12 | M4b 标准件替换·第一批（R4）：写 49 个 `--md-sys-color-*` + vendor kit tokens/kit.css/monet-kit.js；4 处 alert → Kit toast；危险操作补确认 | 按 M4-PLAN §1 M4b 验收 | pending | — |
+| T12 | M4b 标准件替换·第一批（R4）：写 49 个 `--md-sys-color-*` + vendor kit tokens/kit.css/monet-kit.js；4 处 alert → Kit toast；危险操作补确认 | `npm run check` 全绿：verify 5,279 ✓、smoke 108 → **119**（hook alert 0 次、toast 反馈、确认对话框三态）；Q36 反馈部分落地 | done | CHANGELOG「2026-12-26 · M4b」条目；DECISIONS D14 |
 | T13 | M4c URL 路由白名单（R9）：`?view=` 白名单 + pushState/popstate + 复制视图链接 | 按 M4-PLAN §1 M4c 验收 | pending | — |
 | T14 | M4e 外观撤销栈（R15）：Ctrl+Z / Ctrl+Shift+Z，外观意图入栈、拖动合并、上限 50 | 按 M4-PLAN §1 M4e 验收 | pending | — |
 | T15 | M4f 命令面板升级（R13）：可执行命令 + 键盘选择 + toast 反馈 | 按 M4-PLAN §1 M4f 验收 | pending | — |

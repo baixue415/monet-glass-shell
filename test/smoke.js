@@ -259,18 +259,24 @@ function eq(actual, expected, name) {
     // ================= 6. 恢复推荐值（Q6） =================
     console.log('\n[6] 恢复推荐值');
     await fresh();
+    await cdp.eval(`document.querySelectorAll('.seedcard')[2].click()`);
+    await sleep(150);
+    const m1 = await cdp.eval(`({ seed: __glass.state.seed >>> 0, manualSeed: __glass.state.manualSeed >>> 0, seedMode: __glass.state.seedMode })`);
+    ok(m1.seedMode === 'manual' && m1.seed === m1.manualSeed, '前置：手选种子已生效', JSON.stringify(m1));
+    await cdp.eval(`document.getElementById('resetBtn').click()`);
+    await sleep(300);
+    const q6a = await cdp.eval(`(() => { const d = document.getElementById('dlg-confirm'); return { dlgOpen: d.dataset.state === 'open', title: d.querySelector('[data-part="title"]').textContent }; })()`);
+    ok(q6a.dlgOpen === true && q6a.title === '恢复推荐值？', '恢复推荐值先弹确认对话框（M4b，破坏性操作不再直接执行）', JSON.stringify(q6a));
+    await cdp.eval(`document.getElementById('dlgConfirmBtn').click()`);
+    await sleep(300);
     const q6 = await cdp.eval(`(() => {
-      const freshSeed = __glass.state.seed >>> 0;
-      document.querySelectorAll('.seedcard')[2].click();
-      const m = { seed: __glass.state.seed >>> 0, manualSeed: __glass.state.manualSeed >>> 0, seedMode: __glass.state.seedMode };
-      document.getElementById('resetBtn').click();
       const c = { seed: __glass.state.seed >>> 0, manualSeed: __glass.state.manualSeed, seedMode: __glass.state.seedMode, alpha: __glass.state.params.alpha };
       const ls = JSON.parse(localStorage.getItem('mgs.state.v2'));
-      return { freshSeed, m, c, ls: { params: ls.params, slots: ls.slots, seedMode: ls.seedMode, manualSeed: ls.manualSeed } };
+      return { c, ls: { params: ls.params, slots: ls.slots, seedMode: ls.seedMode, manualSeed: ls.manualSeed } };
     })()`);
-    ok(q6.m.seedMode === 'manual' && q6.m.seed === q6.m.manualSeed, '前置：手选种子已生效', JSON.stringify(q6.m));
+    ok(q6.c.seed !== m1.manualSeed, '恢复推荐值后调色板不再停在手选种子（Q6）', JSON.stringify({ after: q6.c.seed, manual: m1.manualSeed }));
     ok(q6.c.seedMode === 'ring' && q6.c.manualSeed === 0, '恢复推荐值后 seedMode 回 ring、manualSeed 清零');
-    ok(q6.c.seed !== q6.m.manualSeed, '恢复推荐值后调色板不再停在手选种子（Q6）', JSON.stringify({ after: q6.c.seed, manual: q6.m.manualSeed }));
+    ok(q6.c.seed !== m1.manualSeed, '恢复推荐值后调色板不再停在手选种子（Q6）', JSON.stringify({ after: q6.c.seed, manual: m1.manualSeed }));
     ok(!q6.ls.params || Object.keys(q6.ls.params).length === 0, '恢复推荐值后存档里的 user.params 清空', JSON.stringify(q6.ls));
 
     // ================= 7. 槽位滑杆（Q7） =================
@@ -461,6 +467,60 @@ function eq(actual, expected, name) {
     await reload();
     const f2 = await cdp.eval(`({ alpha: __glass.state.params.alpha, n: __glass.state.results.length })`);
     ok(f2.alpha === 0.42 && f2.n === 13, 'file:// 刷新后从 hash 恢复状态', JSON.stringify(f2));
+
+    /* ---------- M4b：Kit 标准件（49 角色 / toast / 确认对话框） ---------- */
+    console.log('\n[14] M4b 标准件反馈');
+    await fresh();
+    const roles = await cdp.eval(`(() => {
+      const cs = getComputedStyle(document.documentElement);
+      const keys = Object.keys(MCU.MaterialDynamicColors).filter(k => MCU.MaterialDynamicColors[k] && typeof MCU.MaterialDynamicColors[k].getArgb === 'function' && !/PaletteKeyColor\$/ .test(k));
+      const kebab = k => k.replace(/([a-z0-9])([A-Z])/g, '\\$1-$2').toLowerCase();
+      const got = keys.filter(k => (cs.getPropertyValue('--md-sys-color-' + kebab(k)) || '').trim() !== '');
+      return { total: keys.length, got: got.length };
+    })()`);
+    ok(roles.total === 49 && roles.got === 49, 'M4b：49 个 --md-sys-color-* 角色写入 :root 且随壳换肤', JSON.stringify(roles));
+    ok(await cdp.eval(`!!(window.MonetKitLib && typeof window.MonetKitLib.toast === 'function' && typeof window.MonetKitLib.openDialog === 'function')`), 'M4b：monet-kit.js 已接入（MonetKitLib.toast / openDialog 可用）');
+    await cdp.eval(`window.__alerts = []; window.alert = m => window.__alerts.push(String(m));`);
+    const packJson = path.join(os.tmpdir(), 'mgs-smoke-notjson-' + process.pid + '.pack');
+    tmpFiles.push(packJson);
+    fs.writeFileSync(packJson, '这不是 JSON');
+    await importFile(packJson);
+    await sleep(550);
+    const t1 = await cdp.eval(`(() => { const t = document.querySelector('.m-toast'); return { alerts: window.__alerts.length, tone: t && t.dataset.tone, title: t && t.querySelector('.m-toast__title')?.textContent, action: t && (t.querySelector('[data-part="action-trigger"]')?.textContent || '') }; })()`);
+    ok(t1.alerts === 0 && t1.tone === 'error' && t1.title === '导入失败' && t1.action === '重试', 'M4b：导入失败走 error toast（带重试 action），原生 alert 0 次', JSON.stringify(t1));
+    await cdp.eval(`[...document.querySelectorAll('.m-toast [data-part="close-trigger"]')].forEach(b => b.click()); 'ok'`);
+    await sleep(350);
+    await cdp.eval(`document.getElementById('exportBtn').click()`);
+    await sleep(450);
+    const t2 = await cdp.eval(`(() => { const t = document.querySelector('.m-toast'); return { alerts: window.__alerts.length, tone: t && t.dataset.tone, title: t && t.querySelector('.m-toast__title')?.textContent }; })()`);
+    ok(t2.alerts === 0 && (t2.tone === 'success' || t2.tone === 'warning'), 'M4b：导出反馈走 toast（success / warning），原生 alert 0 次', JSON.stringify(t2));
+    await cdp.eval(`[...document.querySelectorAll('.m-toast [data-part="close-trigger"]')].forEach(b => b.click()); 'ok'`);
+    await sleep(350);
+    await cdp.eval(`__glass.setUser('params', 'alpha', 0.5)`);
+    await sleep(150);
+    await cdp.eval(`document.querySelector('#packList .clr[data-act="clear"]').click()`);
+    await sleep(300);
+    const d1 = await cdp.eval(`(() => { const d = document.getElementById('dlg-confirm'); return { open: d.dataset.state === 'open', title: d.querySelector('[data-part="title"]').textContent, kept: Object.keys(__glass.peek().user.params).length }; })()`);
+    ok(d1.open === true && d1.title === '清除「我的覆盖」？' && d1.kept === 1, '清除覆盖：确认对话框打开且未立即执行', JSON.stringify(d1));
+    await cdp.eval(`document.querySelector('#dlg-confirm [data-m-dialog-close]').click()`);
+    await sleep(250);
+    const d2 = await cdp.eval(`(() => { const d = document.getElementById('dlg-confirm'); return { open: d.dataset.state === 'closed', kept: Object.keys(__glass.peek().user.params).length }; })()`);
+    ok(d2.open === true && d2.kept === 1, '取消后覆盖仍保留（对话框关闭）', JSON.stringify(d2));
+    await cdp.eval(`document.querySelector('#packList .clr[data-act="clear"]').click()`);
+    await sleep(250);
+    await cdp.eval(`document.getElementById('dlgConfirmBtn').click()`);
+    await sleep(300);
+    const d3 = await cdp.eval(`(() => { const t = document.querySelector('.m-toast'); return { cleared: Object.keys(__glass.peek().user.params).length === 0, tone: t && t.dataset.tone, title: t && t.querySelector('.m-toast__title')?.textContent }; })()`);
+    ok(d3.cleared === true && d3.tone === 'success' && d3.title === '已清除「我的覆盖」', '确认后执行清除并出 success toast', JSON.stringify(d3));
+    await cdp.eval(`__glass.setUser('params', 'alpha', 0.6)`);
+    await sleep(150);
+    await cdp.eval(`document.getElementById('resetBtn').click()`);
+    await sleep(250);
+    await cdp.eval(`document.getElementById('dlgConfirmBtn').click()`);
+    await sleep(300);
+    const d4 = await cdp.eval(`(() => { const t = document.querySelector('.m-toast'); return { cleared: Object.keys(__glass.peek().user.params).length === 0, title: t && t.querySelector('.m-toast__title')?.textContent }; })()`);
+    ok(d4.cleared === true && d4.title === '已恢复推荐值', '恢复推荐值：确认后执行并出 success toast', JSON.stringify(d4));
+    ok(await cdp.eval(`window.__alerts.length === 0`), 'M4b：整个会话原生 alert 0 次');
 
     // ================= 13. 全程异常汇总 =================
     console.log('\n[13] 运行期异常');

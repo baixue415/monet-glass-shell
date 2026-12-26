@@ -1,6 +1,6 @@
 # M4 计划：并入 monet-ui-kit + 壳层四件（引擎统一 / 标准件替换 / 路由 / 持久化 / 撤销 / 命令面板）
 
-> 状态：**已确认（2026-12-26），分片施工中**——M4a ✅（smoke 88）、M4d ✅（smoke 108，Q26–Q28 answered），其余切片按 §1 顺序推进。对应 `monet-ui-kit` 侧 PROGRESS 的 M4 行（S1-6 / S2-1 / S2-4 / S3-1 / S3-3 / R9 / R10 / R15）与本仓库 backlog R1 / R4 / R9 / R13 / R15 / R16。
+> 状态：**已确认（2026-12-26），分片施工中**——M4a ✅（88）· M4d ✅（108，Q26–Q28 answered）· M4b ✅（119，alert 归零），剩余 M4c / M4e / M4f。对应 `monet-ui-kit` 侧 PROGRESS 的 M4 行（S1-6 / S2-1 / S2-4 / S3-1 / S3-3 / R9 / R10 / R15）与本仓库 backlog R1 / R4 / R9 / R13 / R15 / R16。
 > 完成判据（总）：`npm run check` 全绿（verify + smoke），smoke 87 → 预计 130+；键盘完整走通主路径；撤销 / 恢复可测；ARCHITECTURE / README / DECISIONS / ISSUES 同步。
 
 ## 0. 基线（2026-12-26 实测）
@@ -21,7 +21,7 @@
 - `verify.js` 改为**直接引用同一份 core**（不再源码正则镜像；断言结构与 5,279 项保持）。
 - 验收：verify 5,279 ✓ · smoke 87 ✓（语义零变化）；ARCHITECTURE「已知技术债」表核销该行；DECISIONS 记录 D5 落地方式。
 
-### M4b 标准件替换·第一批：反馈与确认（backlog R4 / Q36）
+### M4b 标准件替换·第一批：反馈与确认（backlog R4 / Q36）· ✅ 已完成（2026-12-26，smoke 119）
 - shell 的 `apply()` 增写 **49 个 `--md-sys-color-*`** 角色（`buildPal` 已有 CorePalette，按 kit theme.apply 同一角色集写 `:root`）；vendor kit 的 `tokens.css` + `kit.css` + `monet-kit.js`（纯净库，无图鉴）。
 - 替换点（不动外观结构）：4 处 `alert()` → Kit `MonetKit.toast`（导入失败 error + 「重试」action、导出成功 success）；「清空用户覆盖」等破坏性入口补 Confirm Dialog（若现无确认）；设置页状态行内提示 → `.m-alert[inline]`（可选）。
 - **控件级替换（原生 select/menu → Kit）不在本切片**：87 条 smoke 与 DOM 强耦合，逐条迁移放后半程。

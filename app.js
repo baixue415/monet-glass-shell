@@ -17,6 +17,47 @@ const esc = s => String(s).replace(/[&<>"']/g, c => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
 ));
 
+/* ---------------- M4b：Kit 标准件接入（vendor/monet-kit.js + 49 角色 + 确认对话框） ---------------- */
+// start(document) 在 boot() 里调用——这里脚本解析时 #dlg-confirm 还没被解析，过早绑定会漏掉对话框
+
+const ROLE_KEYS = Object.keys(M.MaterialDynamicColors).filter(k => {
+  const v = M.MaterialDynamicColors[k];
+  return v && typeof v.getArgb === 'function' && !/PaletteKeyColor$/.test(k);
+});
+const kebabRole = k => k.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+
+// 与 monet-ui-kit theme.apply 同源：SchemeTonalSpot(seed, dark, 0) → MaterialDynamicColors → :root
+// 供 vendor/monet-kit.js 的 toast / 对话框 / 提示跟随壳的种子与明暗换肤
+function writeRoles(light) {
+  if (!S.hct) return;
+  const scheme = new M.SchemeTonalSpot(S.hct, !light, 0);
+  const root = document.documentElement.style;
+  for (const key of ROLE_KEYS) {
+    root.setProperty('--md-sys-color-' + kebabRole(key), M.hexFromArgb(M.MaterialDynamicColors[key].getArgb(scheme)));
+  }
+  document.documentElement.style.colorScheme = light ? 'light' : 'dark';
+}
+
+// 原生 alert 的替代（M4b / Q36）：成功 / 失败反馈一律走 Kit toast
+function toast(msg) {
+  if (!window.MonetKitLib) return;
+  window.MonetKitLib.toast(msg);
+}
+
+// 破坏性操作的通用确认对话框（Kit 标准件；文案动态填写，m-confirm 后执行）
+let pendingConfirm = null;
+function confirmAction(opts) {
+  const dlg = document.getElementById('dlg-confirm');
+  if (!dlg || !window.MonetKitLib) { opts.onConfirm(); return; }   // 兜底：无 Kit 时直接执行，不阻塞功能
+  dlg.querySelector('[data-part="title"]').textContent = opts.title || '确认操作';
+  dlg.querySelector('[data-part="description"]').textContent = opts.desc || '';
+  const btn = dlg.querySelector('#dlgConfirmBtn');
+  btn.textContent = opts.confirmText || '确认';
+  btn.dataset.variant = opts.danger === false ? 'filled' : 'danger';
+  pendingConfirm = opts.onConfirm;
+  window.MonetKitLib.openDialog('dlg-confirm');
+}
+
 /* ---------------- 状态 ---------------- */
 const S = {
   wall: 'sunset',
@@ -553,6 +594,7 @@ function apply() {
 
   S.activeMode = resolveMode();
   const light = S.activeMode === 'light';
+  writeRoles(light);   // M4b：49 个 --md-sys-color-* 跟随种子与明暗（供 Kit 标准件消费）
   const n1 = S.pal.n1, a1 = S.pal.a1;
 
   const root = document.documentElement.style;
@@ -863,7 +905,16 @@ function bindUI() {
   document.getElementById('openSettings').addEventListener('click', openSettings);
   document.getElementById('closeSettings').addEventListener('click', closeSettings);
   document.getElementById('resetBtn').addEventListener('click', () => {
-    clearUser();
+    /* M4b（Q36）：破坏性操作补确认对话框，不再直接执行 */
+    confirmAction({
+      title: '恢复推荐值？',
+      desc: '将清除「我的覆盖」的全部改动（参数 / 槽偏移 / 明暗 / 取色策略），回退到内置包默认值。此操作不可撤销。',
+      confirmText: '恢复',
+      onConfirm: () => {
+        clearUser();
+        toast({ title: '已恢复推荐值', description: '「我的覆盖」已清空，全部回退到内置包默认。', tone: 'success' });
+      },
+    });
   });
   document.getElementById('exportBtn').addEventListener('click', exportPack);
 
@@ -873,6 +924,14 @@ function bindUI() {
       document.body.classList.remove('comparing');
       syncAll();
     }
+  });
+
+  // M4b：确认对话框的「确认」事件（Kit data-m-dialog-confirm 关闭并冒泡 m-confirm）
+  const dlgConfirm = document.getElementById('dlg-confirm');
+  dlgConfirm?.addEventListener('m-confirm', () => {
+    const fn = pendingConfirm;
+    pendingConfirm = null;
+    if (fn) fn();
   });
 
   document.addEventListener('keydown', e => {
@@ -1028,9 +1087,10 @@ function exportPack() {
     _note: '未出现的字段表示「不覆盖，继承下一层」'
   };
   const txt = JSON.stringify(pack, null, 2);
+  // M4b（Q36）：导出反馈走 Kit toast，不再用原生 alert
   navigator.clipboard?.writeText(txt).then(
-    () => alert('覆盖包已复制到剪贴板：\n\n' + txt),
-    () => alert(txt)
+    () => toast({ title: '覆盖包已复制到剪贴板', description: 'JSON 已就绪，可保存为 .pack 文件再导入。', tone: 'success' }),
+    () => toast({ title: '剪贴板不可用', description: '覆盖包未能复制（权限被拒绝）。', tone: 'warning' })
   );
 }
 
@@ -1315,19 +1375,33 @@ function parseSeed(v) {
 
 function importPack(file) {
   const r = new FileReader();
+  const retryImport = () => {
+    const inp = document.getElementById('packIn');
+    if (inp) { inp.value = ''; inp.click(); }
+  };
   r.onload = () => {
+    // M4b（Q36）：导入失败走 error toast（带「重试」action），不再用原生 alert
     let d;
-    try { d = JSON.parse(r.result); } catch (e) { alert('不是合法 JSON：' + e.message); return; }
-    if (!d || typeof d !== 'object') { alert('文件内容不是一个包定义。'); return; }
+    try { d = JSON.parse(r.result); } catch (e) {
+      toast({ title: '导入失败', description: '不是合法 JSON：' + e.message, tone: 'error', action: { label: '重试', onClick: retryImport } });
+      return;
+    }
+    if (!d || typeof d !== 'object') {
+      toast({ title: '导入失败', description: '文件内容不是一个包定义。', tone: 'error', action: { label: '重试', onClick: retryImport } });
+      return;
+    }
     if (!d.params && !d.slots && !d.mode && !d.seedMode) {
-      alert('这个包没有声明任何内容（params / slots / mode 都为空）。');
+      toast({ title: '导入失败', description: '这个包没有声明任何内容（params / slots / mode 都为空）。', tone: 'error' });
       return;
     }
     const id = 'imp' + Date.now();
     /* M4d：包定义统一走 sanitizePackDef（mode/seedMode 白名单、slots 钳制 ±40%、
        未知参数/槽丢弃、manualSeed 经 parseSeed、version 截断——Q26） */
     const pk = sanitizePackDef(Object.assign({}, d, { id }));
-    if (!pk) { alert('这个包缺少可用的包 id，已拒绝导入。'); return; }
+    if (!pk) {
+      toast({ title: '导入失败', description: '这个包缺少可用的包 id，已拒绝导入。', tone: 'error' });
+      return;
+    }
     pk.builtin = false;
     pk.enabled = true;
     LAYERS[id] = pk;
@@ -1342,7 +1416,19 @@ function bindPacks() {
   const box = document.getElementById('packList');
   if (!box) return;
   box.addEventListener('click', e => {
-    if (e.target.closest('[data-act="clear"]')) { clearUser(); return; }
+    if (e.target.closest('[data-act="clear"]')) {
+      /* M4b（Q36）：清除覆盖是破坏性操作，先确认再执行 */
+      confirmAction({
+        title: '清除「我的覆盖」？',
+        desc: '将删除全部用户覆盖（参数 / 槽偏移 / 明暗 / 取色策略），回退到内置包默认值。此操作不可撤销。',
+        confirmText: '清除',
+        onConfirm: () => {
+          clearUser();
+          toast({ title: '已清除「我的覆盖」', description: '全部回退到内置包默认值。', tone: 'success' });
+        },
+      });
+      return;
+    }
     const t = e.target.closest('[data-act="toggle"]');
     if (t) {
       const row = t.closest('.pack[data-layer]');
@@ -1452,7 +1538,7 @@ function buildWalls() {
     reader.onload = () => {
       const img = new Image();
       img.onload = () => setWall(null, img);
-      img.onerror = () => alert('这张图片无法读取，换一张试试。');
+      img.onerror = () => toast({ title: '壁纸导入失败', description: '这张图片无法读取，换一张试试。', tone: 'error' });
       img.src = reader.result;
     };
     reader.readAsDataURL(f);
@@ -1464,6 +1550,8 @@ function boot() {
   // 分享/调试参数：?a=0&blur=0&r=100&auto=0&settings=1
   const mq = document.URL.match(/\?([^#]*)/);
   const q = new URLSearchParams(mq ? mq[1] : '');
+
+  if (window.MonetKitLib) window.MonetKitLib.start(document);   // M4b：DOM 就绪后绑定 toast / 对话框等标准件
 
   loadState();                       // ① 先读回上次保存的状态（URL hash 优先，其次 localStorage）
   // URL 参数同样走净化（M4d / Q27）：非法值丢弃回默认，不再产生 NaN / TypeError / 非法壁纸

@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monet Glass Shell · 原型</title>
+<link rel="stylesheet" href="vendor/tokens.css">
+<link rel="stylesheet" href="vendor/kit.css">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -187,6 +189,29 @@
 <script src="mcu.iife.js"></script>
 <script src="demo-data.js"></script>
 <script src="vendor/core.js"></script>
+<script src="vendor/monet-kit.js"></script>
 <script src="app.js"></script>
+
+<!-- ================= M4b：通用确认对话框（Kit 标准件，文案由 confirmAction 动态填写） ================= -->
+<div class="m-dialog" id="dlg-confirm" data-m-dialog>
+  <div class="m-dialog__backdrop" data-part="backdrop"></div>
+  <div class="m-dialog__positioner" data-part="positioner">
+    <div class="m-dialog__content" data-part="content">
+      <header class="m-dialog__header">
+        <div class="m-dialog__heading">
+          <h2 class="m-dialog__title" data-part="title">确认操作</h2>
+          <p class="m-dialog__desc" data-part="description">确定要继续吗？</p>
+        </div>
+        <button type="button" class="m-icon-btn" data-part="close-trigger" aria-label="关闭">
+          <span class="m-icon" data-m-icon="x"></span>
+        </button>
+      </header>
+      <footer class="m-dialog__footer">
+        <button type="button" class="m-btn" data-variant="text" data-m-dialog-close>取消</button>
+        <button type="button" class="m-btn" data-variant="danger" data-m-dialog-confirm id="dlgConfirmBtn">确认</button>
+      </footer>
+    </div>
+  </div>
+</div>
 </body>
 </html>
