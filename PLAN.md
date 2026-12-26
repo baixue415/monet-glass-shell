@@ -59,13 +59,13 @@
 | R7 | 触控热区 ≥44px + 无 hover 降级（pointer:coarse 生效，不带坏桌面观感） | A–B | §5.4 / H3 | Q39 | backlog |
 | R8 | 设计令牌补齐：radius/shadow 真消费；字号阶/间距/密度/z/动效；prefers-reduced-motion 降级 | A | §6.2 / S2-7 / H6 / J4 | Q18, Q19, Q32, Q33 | backlog |
 | R9 | 视图 URL 路由 + 历史：`?view=` 白名单、pushState/popstate、复制视图链接 | B | §5.2 / G1 / G6 / 标准 9 | Q40 | backlog |
-| R10 | 跨标签同步 + 恢复提示（storage/BroadcastChannel；已恢复横幅保留/丢弃） | B | §5.2 / G2 / G3 | Q41 | backlog |
-| R11 | 导入预检/差异预览、导出可靠文件下载与失败兜底、快捷键帮助 `?` | B | §4.3 / E8 / E9 / H2 | Q26, Q36 | backlog |
+| R10 | 跨标签同步 + 恢复提示（storage/BroadcastChannel；已恢复横幅保留/丢弃） | B | §5.2 / G2 / G3 | Q41 | M5 排期（docs/M5-PLAN.md M5b） |
+| R11 | 导入预检/差异预览、导出可靠文件下载与失败兜底、快捷键帮助 `?` | B | §4.3 / E8 / E9 / H2 | Q26, Q36 | M5 排期（docs/M5-PLAN.md M5c） |
 | R12 | 文案字典（i18n-ready）+ 语言/密度/无障碍偏好补全 | B | §5.4 / H8 / J1 | Q42 | backlog |
 | R13 | 命令面板升级：命令框从过滤→可执行命令（切视图/预设/导出/设置），带反馈 | B–C | §1 L3 / §6.1 | — | backlog |
 | R14 | 状态实验室 + 故障注入（开发页切空/载/错/无权限/部分成功；`?fault=storage/url/pack/data`） | B（可选） | S3-7 / S3-8 | Q31 | backlog |
 | R15 | 外观调参撤销/重做（连续试探→随时反悔；预设/滑杆/槽/色卡入撤销栈，原子回滚） | B（可选，大） | §4.3 / §9 | Q36 | backlog |
-| R16 | 测试分层：框架不变量（数据无关）vs demo 快照（读 `demo-data.js` 生成期望） | A | S3-9 / §6.4 | Q31 | backlog |
+| R16 | 测试分层：框架不变量（数据无关）vs demo 快照（读 `demo-data.js` 生成期望） | A | S3-9 / §6.4 | Q31 | ✅ done（2026-12-26 M5a：test/expect.js 推导层，换数据实验全绿） |
 
 > 范围变更记录：2026-12-19 新增本节（仅候选登记，不改动 T1–T9 承诺与状态；不排期）；用户选择「先只归档 + 写候选 backlog + 复制原文到 docs/refs」。
 ---
@@ -83,3 +83,15 @@
 | T14 | M4e 外观撤销栈（R15）：Ctrl+Z / Ctrl+Shift+Z，外观意图入栈、拖动合并、上限 50 | `npm run check` 全绿：verify 5,279 ✓、smoke 126 → **138**（合并 / 回滚 / 重做 / 上限 / 落盘一致 / 文本框不劫持）；Q36 撤销部分落地 | done | CHANGELOG「2026-12-26 · M4e」条目；DECISIONS D16；ISSUES Q36 |
 | T15 | M4f 命令面板升级（R13）：可执行命令 + 键盘选择 + toast 反馈 | `npm run check` 全绿：verify 5,279 ✓、smoke 138 → **146**（列命令 / 过滤 / Enter 执行切视图 / 预设 / 撤销 / 明暗 / Esc / 无匹配占位） | done | CHANGELOG「v0.1.0 · M4f」条目；DECISIONS D17 |
 | T16 | M4 收口：shell 版本 0.0.2 → **0.1.0**（D6）；M4 六切片（a–f）全部完成并推送 | `npm run check` 全绿（verify 5,279 / smoke 146）；M4-PLAN 六切片 ✅ | done | package.json 0.1.0；docs/M4-PLAN.md |
+
+---
+
+## 阶段四：M5 测试分层 + 跨标签同步 + 导入预检（2026-12-26 启动）
+
+> 计划与决策见 `docs/M5-PLAN.md`（切片 M5a–M5c、决策 D1–D7、风险与边界）；本表只登记已开工切片的状态。
+
+| ID | 任务 | 验收标准（可检验） | 状态 | 证据 |
+|----|------|------------------|------|------|
+| T17 | M5a 测试分层（R16）：`test/expect.js` 推导层 + smoke 期望值改推导 + 换演示数据用例 | `npm run check` 全绿：verify 5,279 ✓、smoke 146 → **150**；**换数据实验**：替换 demo-data.js（宿主壳/7卡）+ 重建 → 150 全绿、一行测试不改；Q31 answered | done | CHANGELOG「2026-12-26 · M5a」；DECISIONS D18；ISSUES Q31 |
+| T18 | M5b 跨标签同步（R10）：rev/savedAt + BroadcastChannel/storage 双通道 + focus 对账 + 恢复横幅 | 双标签：A 改 → B 横幅；采用后一致且落盘；保持后不被覆盖；Q41 answered | pending | — |
+| T19 | M5c 导入预检 / 导出下载 / 快捷键帮助（R11）：Kit 差异表 + intentUndo('import') + a[download] + `?` 帮助 | 导入先见差异再应用且可撤销；导出产出可再导入文件；Q26/Q36 残留收口；收口升 0.2.0 | pending | — |

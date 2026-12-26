@@ -8,11 +8,12 @@
    - Q6 恢复推荐值、Q7 槽位滑杆量程、Q8 导航高亮
    - Q10 导入包 manualSeed、XSS 转义
    - Q11/slotAlpha/solveBare 求解器不变量（直接调页面里的真实函数）
-   零第三方依赖。加 --shots 会把关键截图写到 EVIDENCE/smoke-*.png。 */
+   零第三方依赖（期望值推导层见 test/expect.js，R16/Q31 分层）。加 --shots 会把关键截图写到 EVIDENCE/smoke-*.png。 */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { launch, sleep, startServer } = require('./cdp');
+const EXP = require('./expect');   // R16/Q31：演示数据期望值全部由 test/expect.js 推导
 
 const ROOT = path.resolve(__dirname, '..');
 const SHOT_DIR = path.join(ROOT, 'EVIDENCE');
@@ -104,7 +105,7 @@ function eq(actual, expected, name) {
       prod: __glass.data.product,
       hasAdd: !!document.querySelector('.tab.add')
     }; })()`);
-    eq(s0.n, 13, '首屏求解结果 13 项');
+    eq(s0.n, EXP.nOf(EXP.overviewId), '首屏求解结果来自数据推导');
     ok(s0.minCR >= 4.5, '首屏最低对比度 ≥ 4.5', 'minCR=' + s0.minCR.toFixed(2));
     ok(await cdp.eval(`!!(window.MGS_CORE && typeof window.MGS_CORE.solveGlass === 'function' && typeof window.MGS_CORE.solveBare === 'function' && window.MGS_CORE.TARGET_CR === 4.5)`), 'M4a：求解数学单源（window.MGS_CORE 来自 vendor/core.js，app.js 不再自带实现）');
     ok(s0.bad === 0 && s0.adjusted === 0, '首屏无未达标、无抬升');
@@ -112,14 +113,14 @@ function eq(actual, expected, name) {
     ok(s0.slots.nav === 0.16 && s0.slots.card === -0.14 && s0.slots.cmd === -0.06 && s0.slots.list === -0.16 && s0.slots.rail === -0.3, '槽偏移来自 app 包覆盖', JSON.stringify(s0.slots));
     eq(s0.rail.join(','), '概览,文档,数据,素材,自动化', '抽屉导航由数据渲染（5 项）');
     eq(s0.tabs.join(','), '概览:概览,数据:数据看板,素材:素材库', '标签栏由数据渲染（3 项，canonical id）');
-    ok(s0.railsOn.join() === '概览' && s0.tabsOn.join() === '概览', '首屏抽屉与标签同亮「概览」');
-    eq(s0.cards, 8, '概览模块卡 8 张');
-    eq(s0.recent, 3, '最近打开 3 行');
-    eq(s0.h1, '下午好', '问候标题来自数据');
+    ok(s0.railsOn.join() === EXP.overviewId && s0.tabsOn.join() === EXP.overviewId, '首屏抽屉与标签同亮首个视图');
+    eq(s0.cards, EXP.cardsOf(EXP.overviewId), '概览模块卡数来自数据');
+    eq(s0.recent, EXP.recentCount, '最近打开行数来自数据');
+    eq(s0.h1, EXP.greetOf(EXP.overviewId), '问候标题来自数据');
     eq(s0.date, '周二 · 11 月 17 日', '日期副标题来自数据');
     eq(s0.avatars.join(','), '林,林', '头像文字来自数据');
     eq(s0.placeholder, '搜索模块、项目，或输入命令', '命令框占位符来自数据');
-    eq(s0.prod, 'Monet Glass', '__glass.data 暴露当前数据层');
+    eq(s0.prod, EXP.product, '__glass.data 暴露当前数据层');
     ok(!s0.hasAdd, '死按钮 .tab.add 已移除（不留假按钮）');
     // 静态源文件里不应再写死演示文案
     const htmlSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -156,10 +157,10 @@ function eq(actual, expected, name) {
     console.log('\n[2b] schema v2 迁移与输入净化');
     // A. v1 旧档迁移：字段逐一生效，v1 保留不删，首屏不落盘
     await go(`${origin}/shell.html`);
-    await cdp.eval(`localStorage.removeItem('mgs.state.v2'); localStorage.setItem('mgs.state.v1', JSON.stringify({ v: 1, params: { alpha: 0.5 }, slots: { card: -0.2 }, mode: 'light', seedMode: 'manual', manualSeed: 4278190335, wall: 'sea', view: '数据', order: ['user', 'app', 'base'] }));`);
+    await cdp.eval(`localStorage.removeItem('mgs.state.v2'); localStorage.setItem('mgs.state.v1', JSON.stringify({ v: 1, params: { alpha: 0.5 }, slots: { card: -0.2 }, mode: 'light', seedMode: 'manual', manualSeed: 4278190335, wall: 'sea', view: '${EXP.navId}', order: ['user', 'app', 'base'] }));`);
     await reload();
     const mig = await cdp.eval(`(() => { const s = __glass.state; return { alpha: s.params.alpha, card: s.slots.card, mode: s.mode, wall: s.wall, view: s.view, seedMode: s.seedMode, manualSeed: s.manualSeed, v1: !!localStorage.getItem('mgs.state.v1'), v2raw: localStorage.getItem('mgs.state.v2') }; })()`);
-    ok(mig.alpha === 0.5 && mig.card === -0.2 && mig.mode === 'light' && mig.wall === 'sea' && mig.view === '数据', 'v1 旧档迁移：params/slots/mode/wall/view 全部生效', JSON.stringify(mig));
+    ok(mig.alpha === 0.5 && mig.card === -0.2 && mig.mode === 'light' && mig.wall === 'sea' && mig.view === EXP.navId, 'v1 旧档迁移：params/slots/mode/wall/view 全部生效', JSON.stringify(mig));
     ok(mig.seedMode === 'manual' && mig.manualSeed === 4278190335, 'v1 旧档迁移：seedMode/manualSeed 生效');
     ok(mig.v1 === true && mig.v2raw === null, '迁移不覆盖 v1 旧档；首屏不落盘（v2 等首次用户操作再写）');
     // B. 迁移后首次用户操作 → 落盘为 v2
@@ -172,15 +173,15 @@ function eq(actual, expected, name) {
     await cdp.eval(`localStorage.removeItem('mgs.state.v1'); localStorage.setItem('mgs.state.v2', JSON.stringify({ v: 2, params: { alpha: 'abc', bogus: 1, blur: 999 }, slots: { rail: 9, oops: 1 }, mode: 'bogus', seedMode: 'weird', manualSeed: 'x', wall: 'nope', view: 'nope', order: ['user', 'user', 'nope'], custom: [{ id: 'imp bad id', name: 'x' }] }));`);
     await reload();
     const bad = await cdp.eval(`(() => { const s = __glass.state; return { n: s.results.length, alpha: s.params.alpha, blur: s.params.blur, rail: s.slots.rail, nav: s.slots.nav, mode: s.mode, wall: s.wall, view: s.view, packs: [...document.querySelectorAll('#packList .pack .nm')].map(n => n.textContent) }; })()`);
-    ok(bad.n === 13 && bad.alpha === 0.78 && bad.blur === 100, '坏档：非法参数丢弃/钳制（alpha 回默认 .78、blur 钳到上限 100），启动不炸 13 项', JSON.stringify(bad));
+    ok(bad.n === EXP.nOf(EXP.overviewId) && bad.alpha === 0.78 && bad.blur === 100, '坏档：非法参数丢弃/钳制（alpha 回默认 .78、blur 钳到上限 100），启动不炸 ' + EXP.nOf(EXP.overviewId) + ' 项', JSON.stringify(bad));
     ok(bad.rail === 0.4 && bad.nav === 0.16, '坏档：slots 钳到 ±40%、未知槽丢弃（nav 回 app 包 0.16）', JSON.stringify(bad));
     ok(bad.mode === 'dark' && bad.wall === 'sunset', '坏档：mode/wall 非法回退（dark / 默认壁纸）', JSON.stringify(bad));
-    ok(bad.view === '概览', '坏档：view 非法回退默认视图');
+    ok(bad.view === EXP.fallbackId, '坏档：view 非法回退默认视图');
     ok(bad.packs.length === 3, '坏档：非法包定义（id 不合法）整包丢弃，无幽灵包', JSON.stringify(bad.packs));
     // D. URL 参数净化（Q27）
     await fresh('?a=abc&blur=abc&r=abc&mode=bogus&wall=nope');
     const urlBad = await cdp.eval(`(() => { const s = __glass.state; return { n: s.results.length, alpha: s.params.alpha, blur: s.params.blur, radius: s.params.radius, mode: s.mode, wall: s.wall }; })()`);
-    ok(urlBad.n === 13 && urlBad.alpha === 0.78 && urlBad.blur === 24 && urlBad.radius === 1 && urlBad.mode === 'dark' && urlBad.wall === 'sunset', 'URL 非法参数（a/blur/r/mode/wall）全部回退默认，启动不炸（Q27）', JSON.stringify(urlBad));
+    ok(urlBad.n === EXP.nOf(EXP.overviewId) && urlBad.alpha === 0.78 && urlBad.blur === 24 && urlBad.radius === 1 && urlBad.mode === 'dark' && urlBad.wall === 'sunset', 'URL 非法参数（a/blur/r/mode/wall）全部回退默认，启动不炸（Q27）', JSON.stringify(urlBad));
     // E. URL 合法参数仍生效
     await fresh('?a=42&blur=8&mode=light&wall=sea');
     const urlOk = await cdp.eval(`(() => { const s = __glass.state; return { alpha: s.params.alpha, blur: s.params.blur, mode: s.mode, wall: s.wall, bodyLight: document.body.classList.contains('light') }; })()`);
@@ -200,9 +201,9 @@ function eq(actual, expected, name) {
         ls: localStorage.getItem('mgs.state.v2'), aaFoot: document.getElementById('aaFoot').textContent };
     })()`);
     ok(bare.thrown === null, 'alpha=0 不抛异常（Q2）', bare.thrown);
-    eq(bare.n, 13, 'alpha=0 仍产出 13 项求解结果');
-    eq(bare.bareMode, 13, '全部进入裸文字模式');
-    eq(bare.bareEls, 12, '12 个控件挂上 bare-el（问候区保持无底板）');
+    eq(bare.n, EXP.nOf(EXP.overviewId), 'alpha=0 求解结果数随数据推导');
+    eq(bare.bareMode, EXP.nOf(EXP.overviewId), '全部进入裸文字模式');
+    eq(bare.bareEls, EXP.nOf(EXP.overviewId) - 1, '玻璃容器挂 bare-el（问候区保持无底板，容器数随数据）');
     ok(bare.bodyBare, 'body.bare 生效');
     ok(bare.cardClass, '卡片进入裸文字样式');
     eq(bare.cardBg, 'rgba(0, 0, 0, 0)', '卡片底板透明');
@@ -297,15 +298,15 @@ function eq(actual, expected, name) {
     // ================= 8. 导航高亮 + setData（Q8） =================
     console.log('\n[8] 导航高亮一致性与运行时换数据');
     await fresh();
-    const nav1 = await cdp.eval(`(() => { document.querySelector('.rail-item[data-view="数据"]').click(); return { view: __glass.state.view, railOn: [...document.querySelectorAll('.rail-item.on')].map(b => b.dataset.view), tabOn: [...document.querySelectorAll('.tab.on')].map(b => b.dataset.view), h1: document.querySelector('.greet h1').textContent }; })()`);
-    ok(nav1.view === '数据' && nav1.railOn.join() === '数据' && nav1.tabOn.join() === '数据' && nav1.h1 === '数据看板', '点抽屉「数据」：抽屉与标签同时高亮（Q8）', JSON.stringify(nav1));
-    const nav2 = await cdp.eval(`(() => { document.querySelector('.tab[data-view="数据"]').click(); return { view: __glass.state.view, railOn: [...document.querySelectorAll('.rail-item.on')].map(b => b.dataset.view), tabOn: [...document.querySelectorAll('.tab.on')].map(b => b.dataset.view) }; })()`);
-    ok(nav2.railOn.join() === '数据' && nav2.tabOn.join() === '数据', '点标签「数据看板」：两侧同时高亮', JSON.stringify(nav2));
+    const nav1 = await cdp.eval(`(() => { document.querySelector('.rail-item[data-view="${EXP.navId}"]').click(); return { view: __glass.state.view, railOn: [...document.querySelectorAll('.rail-item.on')].map(b => b.dataset.view), tabOn: [...document.querySelectorAll('.tab.on')].map(b => b.dataset.view), h1: document.querySelector('.greet h1').textContent }; })()`);
+    ok(nav1.view === EXP.navId && nav1.railOn.join() === EXP.navId && nav1.tabOn.join() === EXP.navId && nav1.h1 === EXP.greetOf(EXP.navId), '点抽屉「' + EXP.labelOf(EXP.navId) + '」：抽屉与标签同时高亮（Q8）', JSON.stringify(nav1));
+    const nav2 = await cdp.eval(`(() => { document.querySelector('.tab[data-view="${EXP.navId}"]').click(); return { view: __glass.state.view, railOn: [...document.querySelectorAll('.rail-item.on')].map(b => b.dataset.view), tabOn: [...document.querySelectorAll('.tab.on')].map(b => b.dataset.view) }; })()`);
+    ok(nav2.railOn.join() === EXP.navId && nav2.tabOn.join() === EXP.navId, '点标签「' + EXP.labelOf(EXP.navId) + '」：两侧同时高亮', JSON.stringify(nav2));
     const nav3 = await cdp.eval(`(() => { document.querySelector('.recent .row').click(); return { view: __glass.state.view, title: document.querySelector('.greet h1').textContent, railOn: [...document.querySelectorAll('.rail-item.on')].map(b => b.dataset.view), tabOn: [...document.querySelectorAll('.tab.on')].map(b => b.dataset.view), saved: JSON.parse(localStorage.getItem('mgs.state.v2')).view }; })()`);
-    ok(nav3.view === '数据' && nav3.title === 'Q4 增长看板' && nav3.railOn.join() === '数据' && nav3.tabOn.join() === '数据', '点最近打开：按声明的 view 高亮并显示文档标题（Q8）', JSON.stringify(nav3));
-    eq(nav3.saved, '数据', '视图切换落盘');
-    const nav4 = await cdp.eval(`(() => { document.querySelector('.tab[data-view="概览"]').click(); const card = document.querySelector('#modGrid .card'); const name = card.dataset.name; card.click(); return { name, view: __glass.state.view, h1: document.querySelector('.greet h1').textContent, railOn: [...document.querySelectorAll('.rail-item.on')].map(b => b.dataset.view), tabOn: [...document.querySelectorAll('.tab.on')].map(b => b.dataset.view) }; })()`);
-    ok(nav4.h1 === nav4.name && nav4.view === '概览' && nav4.railOn.join() === '概览' && nav4.tabOn.join() === '概览', '点卡片进详情：导航留在所属分区且两侧一致', JSON.stringify(nav4));
+    ok(nav3.view === EXP.navId && nav3.title === EXP.recentTitle && nav3.railOn.join() === EXP.navId && nav3.tabOn.join() === EXP.navId, '点最近打开：按声明的 view 高亮并显示文档标题（Q8）', JSON.stringify(nav3));
+    eq(nav3.saved, EXP.navId, '视图切换落盘');
+    const nav4 = await cdp.eval(`(() => { document.querySelector('.tab[data-view="${EXP.overviewId}"]').click(); const card = document.querySelector('#modGrid .card'); const name = card.dataset.name; card.click(); return { name, view: __glass.state.view, h1: document.querySelector('.greet h1').textContent, railOn: [...document.querySelectorAll('.rail-item.on')].map(b => b.dataset.view), tabOn: [...document.querySelectorAll('.tab.on')].map(b => b.dataset.view) }; })()`);
+    ok(nav4.h1 === nav4.name && nav4.view === EXP.overviewId && nav4.railOn.join() === EXP.overviewId && nav4.tabOn.join() === EXP.overviewId, '点卡片进详情：导航留在所属分区且两侧一致', JSON.stringify(nav4));
     const setd = await cdp.eval(`(() => {
       __glass.setData({
         product: '测试壳', user: { name: '测', avatar: '测' }, cmdPlaceholder: '搜一下',
@@ -344,7 +345,21 @@ function eq(actual, expected, name) {
     ok(badOk.n >= 1, 'setData：兜底视图按 DOM 目标数求解（3 卡 + 无 recent → ' + badOk.n + ' 项）');
     ok(bad28.nav.length === 0 && bad28.recent === 0 && bad28.prod === 'x', 'setData：悬空 view 的导航/最近打开被丢弃，product 仍被采用', JSON.stringify(bad28));
     const back28 = await cdp.eval(`(() => { __glass.setData(window.MGS_DATA); return { h1: document.querySelector('.greet h1').textContent, cards: document.querySelectorAll('#modGrid .card').length }; })()`);
-    ok(back28.h1 === '下午好' && back28.cards === 8, 'setData 恢复默认演示数据正常', JSON.stringify(back28));
+    ok(back28.h1 === EXP.greetOf(EXP.overviewId) && back28.cards === EXP.cardsOf(EXP.overviewId), 'setData 恢复默认演示数据正常', JSON.stringify(back28));
+
+    /* ---------- 8c. 换演示数据仍全绿（R16/Q31：期望值全部来自 expect.js 推导，不写死） ---------- */
+    console.log('\n[8c] 换演示数据：期望值随数据推导');
+    await fresh();
+    const MOD = EXP.makeModified();
+    const sw1 = await cdp.eval(`__glass.setData(${JSON.stringify(MOD.DATA)}) && (() => { const s = __glass.state; return { prod: __glass.data.product, view: s.view, h1: document.querySelector('.greet h1').textContent, railOn: [...document.querySelectorAll('.rail-item.on')].map(b => b.dataset.view), cards: document.querySelectorAll('#modGrid .card').length, recent: document.querySelectorAll('.recent .row').length, n: s.results.length }; })()`);
+    ok(sw1.prod === MOD.product && sw1.view === MOD.overviewId && sw1.railOn.join() === MOD.overviewId && sw1.h1 === MOD.greetOf(MOD.overviewId), '换数据：产品名/默认视图/问候语全部跟随新数据', JSON.stringify(sw1));
+    ok(sw1.cards === MOD.cardsOf(MOD.overviewId) && sw1.recent === MOD.recentCount && sw1.n === MOD.nOf(MOD.overviewId), '换数据：卡片数/最近打开/求解目标数全部由数据推导（' + MOD.nOf(MOD.overviewId) + ' = 框架 5 + 卡 ' + MOD.cardsOf(MOD.overviewId) + '）', JSON.stringify({ cards: sw1.cards, recent: sw1.recent, n: sw1.n }));
+    await cdp.eval(`document.querySelector('.rail-item[data-view="${MOD.tabIds[1]}"]').click()`);
+    await sleep(350);
+    const sw2 = await cdp.eval(`(() => { const s = __glass.state; return { view: s.view, h1: document.querySelector('.greet h1').textContent, n: s.results.length, bad: s.results.filter(r => !r.ok).length }; })()`);
+    ok(sw2.view === MOD.tabIds[1] && sw2.h1 === MOD.greetOf(MOD.tabIds[1]) && sw2.n === MOD.nOf(MOD.tabIds[1]) && sw2.bad === 0, '换数据：切视图后目标数随数据变化（' + MOD.nOf(MOD.tabIds[1]) + ' = 框架 5 + 卡 ' + MOD.cardsOf(MOD.tabIds[1]) + '）且全部达标', JSON.stringify(sw2));
+    const backSw = await cdp.eval(`__glass.setData(${JSON.stringify(EXP.DATA)}) && (() => { const s = __glass.state; return { prod: __glass.data.product, h1: document.querySelector('.greet h1').textContent, n: s.results.length }; })()`);
+    ok(backSw.prod === EXP.product && backSw.h1 === EXP.greetOf(EXP.overviewId) && backSw.n === EXP.nOf(EXP.overviewId), '换回默认演示数据：计数回到推导值', JSON.stringify(backSw));
 
     // ================= 9. 导入包（Q10）+ XSS =================
     console.log('\n[9] 导入皮肤包与安全转义');
@@ -430,13 +445,13 @@ function eq(actual, expected, name) {
     await sleep(300);
     await shot('05-main-light');
     const light = await cdp.eval(`(() => { const s = __glass.state; const bad = s.results.filter(r => !r.ok); return { bodyLight: document.body.classList.contains('light'), count: s.results.length, bad: bad.map(b => b.name + ':' + b.ratio.toFixed(2)), minCR: Math.min(...s.results.map(r => r.ratio)), bg: getComputedStyle(document.body).backgroundColor }; })()`);
-    ok(light.bodyLight && light.count === 13 && light.bad.length === 0 && light.minCR >= 4.5, '浅色档 13 项全部达标', JSON.stringify(light));
+    ok(light.bodyLight && light.count === EXP.nOf(EXP.overviewId) && light.bad.length === 0 && light.minCR >= 4.5, '浅色档 ' + EXP.nOf(EXP.overviewId) + ' 项全部达标', JSON.stringify(light));
     await fresh();
     await cdp.eval(`document.getElementById('openSettings').click()`);
     await sleep(400);
     await shot('06-settings');
     const setg = await cdp.eval(`(() => { const s = document.getElementById('settings'); return { hidden: s.hidden, display: getComputedStyle(s).display, aa: document.querySelectorAll('#aaList .r').length, packs: document.querySelectorAll('#packList .pack').length, slots: document.querySelectorAll('#slotTable .rw').length }; })()`);
-    ok(!setg.hidden && setg.display === 'grid' && setg.aa === 13 && setg.packs === 3 && setg.slots === 5, '设置页打开：可读性 13 条 / 包 3 行 / 槽 5 行', JSON.stringify(setg));
+    ok(!setg.hidden && setg.display === 'grid' && setg.aa === EXP.nOf(EXP.overviewId) && setg.packs === 3 && setg.slots === 5, '设置页打开：可读性 ' + EXP.nOf(EXP.overviewId) + ' 条 / 包 3 行 / 槽 5 行', JSON.stringify(setg));
     await cdp.eval(`document.querySelectorAll('.snav-item')[1].click()`);
     await sleep(200);
     const stub = await cdp.eval(`({ title: document.getElementById('stubTitle').textContent, stubHidden: document.getElementById('pageStub').hidden, rightHidden: document.querySelector('.col-right').hidden, h2: document.querySelector('.shead h2').textContent, store: document.getElementById('storeInfo').textContent })`);
@@ -466,7 +481,7 @@ function eq(actual, expected, name) {
     ok(f1.hash === '#s=' && f1.alpha === 0.42, 'file:// 下状态写入 URL hash', JSON.stringify(f1));
     await reload();
     const f2 = await cdp.eval(`({ alpha: __glass.state.params.alpha, n: __glass.state.results.length })`);
-    ok(f2.alpha === 0.42 && f2.n === 13, 'file:// 刷新后从 hash 恢复状态', JSON.stringify(f2));
+    ok(f2.alpha === 0.42 && f2.n === EXP.nOf(EXP.overviewId), 'file:// 刷新后从 hash 恢复状态', JSON.stringify(f2));
 
     /* ---------- M4b：Kit 标准件（49 角色 / toast / 确认对话框） ---------- */
     console.log('\n[14] M4b 标准件反馈');
@@ -525,27 +540,27 @@ function eq(actual, expected, name) {
     /* ---------- M4c：URL 路由白名单（?view= / pushState / popstate / 复制链接） ---------- */
     console.log('\n[14b] M4c URL 路由白名单');
     // A. 合法 ?view= 直达（覆盖存档视图）
-    await fresh('?view=%E6%95%B0%E6%8D%AE');
+    await fresh('?view=' + encodeURIComponent(EXP.navId));
     const uA = await cdp.eval(`(() => { const s = __glass.state; return { view: s.view, h1: document.querySelector('.greet h1').textContent, railOn: [...document.querySelectorAll('.rail-item.on')].map(b => b.dataset.view), tabsOn: [...document.querySelectorAll('.tab.on')].map(b => b.dataset.view) }; })()`);
-    ok(uA.view === '数据' && uA.h1 === '数据看板' && uA.railOn.join() === '数据' && uA.tabsOn.join() === '数据', 'M4c：合法 ?view=数据 直达该视图（覆盖存档）', JSON.stringify(uA));
+    ok(uA.view === EXP.navId && uA.h1 === EXP.greetOf(EXP.navId) && uA.railOn.join() === EXP.navId && uA.tabsOn.join() === EXP.navId, 'M4c：合法 ?view=' + EXP.navId + ' 直达该视图（覆盖存档）', JSON.stringify(uA));
     // B. 非法 ?view= 回退默认视图，不炸
     await fresh('?view=nope');
     const uB = await cdp.eval(`(() => { const s = __glass.state; return { view: s.view, h1: document.querySelector('.greet h1').textContent, n: s.results.length }; })()`);
-    ok(uB.view === '概览' && uB.h1 === '下午好' && uB.n === 13, 'M4c：非法 ?view=nope 回退默认视图（概览），不炸', JSON.stringify(uB));
+    ok(uB.view === EXP.overviewId && uB.h1 === EXP.greetOf(EXP.overviewId) && uB.n === EXP.nOf(EXP.overviewId), 'M4c：非法 ?view=nope 回退默认视图，不炸', JSON.stringify(uB));
     // C. 切视图 pushState + 后退恢复
-    await fresh('?view=%E6%95%B0%E6%8D%AE');
-    await cdp.eval(`document.querySelector('.rail-item[data-view="概览"]').click()`);
+    await fresh('?view=' + encodeURIComponent(EXP.navId));
+    await cdp.eval(`document.querySelector('.rail-item[data-view="${EXP.overviewId}"]').click()`);
     await sleep(350);
     const uC = await cdp.eval(`({ url: decodeURIComponent(location.search), view: __glass.state.view })`);
-    ok(uC.url.indexOf('view=概览') >= 0 && uC.view === '概览', 'M4c：点概览 → pushState 写 ?view=概览', JSON.stringify(uC));
+    ok(uC.url.indexOf('view=' + EXP.overviewId) >= 0 && uC.view === EXP.overviewId, 'M4c：切视图 → pushState 写 ?view=当前视图', JSON.stringify(uC));
     await cdp.eval(`history.back()`);
     await sleep(400);
     const uD = await cdp.eval(`(() => { const s = __glass.state; return { view: s.view, h1: document.querySelector('.greet h1').textContent, railOn: [...document.querySelectorAll('.rail-item.on')].map(b => b.dataset.view) }; })()`);
-    ok(uD.view === '数据' && uD.h1 === '数据看板' && uD.railOn.join() === '数据', 'M4c：浏览器后退 → popstate 恢复上一视图（数据）', JSON.stringify(uD));
+    ok(uD.view === EXP.navId && uD.h1 === EXP.greetOf(EXP.navId) && uD.railOn.join() === EXP.navId, 'M4c：浏览器后退 → popstate 恢复上一视图', JSON.stringify(uD));
     await cdp.eval(`history.forward()`);
     await sleep(400);
     const uE = await cdp.eval(`__glass.state.view`);
-    ok(uE === '概览', 'M4c：前进 → 回到概览', 'view=' + uE);
+    ok(uE === EXP.overviewId, 'M4c：前进 → 回到切后的视图', 'view=' + uE);
     // D. 复制视图链接（stub 剪贴板，断言链接内容）
     await cdp.eval(`navigator.clipboard.writeText = t => { window.__copied = t; return Promise.resolve(); }; window.__copied = null;`);
     await cdp.eval(`document.getElementById('copyViewBtn').click()`);
@@ -553,10 +568,10 @@ function eq(actual, expected, name) {
     const uF = await cdp.eval(`(() => { const t = document.querySelector('.m-toast'); return { copied: decodeURIComponent(window.__copied || ''), toast: t && t.dataset.tone, title: t && t.querySelector('.m-toast__title')?.textContent }; })()`);
     ok(uF.copied.indexOf('view=概览') >= 0 && uF.toast === 'success' && uF.title === '已复制视图链接', 'M4c：复制视图链接（?view=概览）并出 success toast', JSON.stringify(uF));
     // E. file:// 下不 pushState（视图仍随 #s= 恢复，不抛错）
-    await go(`file:///${ROOT.replace(/\\/g, '/')}/shell.html?view=%E6%95%B0%E6%8D%AE`);
+    await go(`file:///${ROOT.replace(/\\/g, '/')}/shell.html?view=${encodeURIComponent(EXP.navId)}`);
     await sleep(400);
     const uG = await cdp.eval(`(() => { return { proto: location.protocol, view: __glass.state.view, search: location.search }; })()`);
-    ok(uG.proto === 'file:' && uG.view === '数据', 'M4c：file:// 下 ?view= 仍直达（数据），且不 pushState', JSON.stringify(uG));
+    ok(uG.proto === 'file:' && uG.view === EXP.navId, 'M4c：file:// 下 ?view= 仍直达，且不 pushState', JSON.stringify(uG));
     await go(`${origin}/shell.html`);
 
     /* ---------- M4e：外观撤销栈 ---------- */
@@ -638,14 +653,14 @@ function eq(actual, expected, name) {
     const cA = await cdp.eval(`(() => { const p = document.getElementById('cmdPalette'); const items = [...p.querySelectorAll('.cmdi[data-cmd]')].map(b => b.textContent.trim()); return { hidden: p.hidden, n: items.length, hasView: items.some(x => x.includes('前往')), hasPreset: items.some(x => x.includes('套用预设')), hasUndo: items.some(x => x.includes('撤销外观改动')), hasMode: items.some(x => x.includes('明暗 ·')), hasExport: items.some(x => x.includes('导出覆盖包')) }; })()`);
     ok(cA.hidden === false && cA.n >= 12 && cA.hasView && cA.hasPreset && cA.hasUndo && cA.hasMode && cA.hasExport, 'M4f：聚焦命令框列出全部可执行命令（视图/预设/撤销/明暗/导出）', JSON.stringify(cA));
     // B. 输入过滤 + Enter 执行切视图
-    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.value = '数据看板'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.value = '${EXP.labelOf(EXP.navId)}'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await sleep(200);
     const cB = await cdp.eval(`(() => { const p = document.getElementById('cmdPalette'); const items = [...p.querySelectorAll('.cmdi[data-cmd]')].map(b => b.textContent.trim()); return { n: items.length, first: items[0] }; })()`);
-    ok(cB.n === 1 && cB.first.includes('数据看板'), 'M4f：输入过滤到唯一命令（前往数据看板）', JSON.stringify(cB));
+    ok(cB.n === 1 && cB.first.includes(EXP.labelOf(EXP.navId)), 'M4f：输入过滤到唯一命令', JSON.stringify(cB));
     await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); })()`);
     await sleep(400);
     const cB2 = await cdp.eval(`(() => { const p = document.getElementById('cmdPalette'); const t = document.querySelector('.m-toast'); return { view: __glass.state.view, h1: document.querySelector('.greet h1').textContent, closed: p.hidden, toast: t && t.dataset.tone, title: t && t.querySelector('.m-toast__title')?.textContent }; })()`);
-    ok(cB2.view === '数据' && cB2.h1 === '数据看板' && cB2.closed === true && cB2.toast === 'info' && cB2.title === '已前往「数据看板」', 'M4f：Enter 执行切视图 → 视图切换 + 面板关闭 + info toast', JSON.stringify(cB2));
+    ok(cB2.view === EXP.navId && cB2.h1 === EXP.greetOf(EXP.navId) && cB2.closed === true && cB2.toast === 'info' && cB2.title === '已前往「' + EXP.labelOf(EXP.navId) + '」', 'M4f：Enter 执行切视图 → 视图切换 + 面板关闭 + info toast', JSON.stringify(cB2));
     // C. ↑↓ 选择 + Enter 套用预设
     await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.focus(); i.value = '极简'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await sleep(200);

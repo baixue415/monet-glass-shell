@@ -67,7 +67,7 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 | 交互 | `bindUI` `bindPacks` | 事件绑定（导航/卡片/最近打开走委托，重渲染不用重绑；空格键放行输入控件） |
 | 视图 | `renderView` `renderModules` `buildModules` | 主区内容切换 + 抽屉/标签两侧按同一个 id 同亮；不落盘 |
 | 启动 | `boot` | 装配顺序：`loadState` → URL 参数 → 渲染骨架 → `syncSnapshot` → 取色 → 控件 → `apply` |
-| 测试 | `verify.js` / `test/smoke.js` / `test/cdp.js` | 离线不变量（直接加载 vendor/core.js 同一实现）+ 无头 Chrome 端到端 119 项断言 |
+| 测试 | `verify.js` / `test/smoke.js` / `test/expect.js` / `test/cdp.js` | 离线不变量（直接加载 vendor/core.js 同一实现）+ 无头 Chrome 端到端 150 项断言；演示数据期望由 expect.js 从 demo-data.js 推导（R16/Q31 分层，宿主换数据回归不改测试） |
 
 **依赖方向**：工具 ← 状态 ← 逻辑 ← 渲染 ← 交互 ← boot。上层可以调用下层，反向不允许。求解数学（色彩工具 / solveGlass / solveBare / slotAlpha）自 M4a 起单源 `vendor/core.js`（monet-ui-kit core 副本），app.js 与 verify.js 都消费同一份。
 
