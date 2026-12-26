@@ -81,4 +81,5 @@
 | T12 | M4b 标准件替换·第一批（R4）：写 49 个 `--md-sys-color-*` + vendor kit tokens/kit.css/monet-kit.js；4 处 alert → Kit toast；危险操作补确认 | `npm run check` 全绿：verify 5,279 ✓、smoke 108 → **119**（hook alert 0 次、toast 反馈、确认对话框三态）；Q36 反馈部分落地 | done | CHANGELOG「2026-12-26 · M4b」条目；DECISIONS D14 |
 | T13 | M4c URL 路由白名单（R9）：`?view=` 白名单 + pushState/popstate + 复制视图链接 | `npm run check` 全绿：verify 5,279 ✓、smoke 119 → **126**（合法直达 / 非法回退 / 后退前进 / 复制链接 / file://）；Q40 answered | done | CHANGELOG「2026-12-26 · M4c」条目；DECISIONS D15；ISSUES Q40 |
 | T14 | M4e 外观撤销栈（R15）：Ctrl+Z / Ctrl+Shift+Z，外观意图入栈、拖动合并、上限 50 | `npm run check` 全绿：verify 5,279 ✓、smoke 126 → **138**（合并 / 回滚 / 重做 / 上限 / 落盘一致 / 文本框不劫持）；Q36 撤销部分落地 | done | CHANGELOG「2026-12-26 · M4e」条目；DECISIONS D16；ISSUES Q36 |
-| T15 | M4f 命令面板升级（R13）：可执行命令 + 键盘选择 + toast 反馈 | 按 M4-PLAN §1 M4f 验收 | pending | — |
+| T15 | M4f 命令面板升级（R13）：可执行命令 + 键盘选择 + toast 反馈 | `npm run check` 全绿：verify 5,279 ✓、smoke 138 → **146**（列命令 / 过滤 / Enter 执行切视图 / 预设 / 撤销 / 明暗 / Esc / 无匹配占位） | done | CHANGELOG「v0.1.0 · M4f」条目；DECISIONS D17 |
+| T16 | M4 收口：shell 版本 0.0.2 → **0.1.0**（D6）；M4 六切片（a–f）全部完成并推送 | `npm run check` 全绿（verify 5,279 / smoke 146）；M4-PLAN 六切片 ✅ | done | package.json 0.1.0；docs/M4-PLAN.md |

@@ -520,7 +520,7 @@ function eq(actual, expected, name) {
     await sleep(300);
     const d4 = await cdp.eval(`(() => { const t = document.querySelector('.m-toast'); return { cleared: Object.keys(__glass.peek().user.params).length === 0, title: t && t.querySelector('.m-toast__title')?.textContent }; })()`);
     ok(d4.cleared === true && d4.title === '已恢复推荐值', '恢复推荐值：确认后执行并出 success toast', JSON.stringify(d4));
-    ok(await cdp.eval(`window.__alerts.length === 0`), 'M4b：整个会话原生 alert 0 次');
+    ok(await cdp.eval(`window.__alerts.length === 0`), 'M4b/M4f：整个会话原生 alert 0 次');
 
     /* ---------- M4c：URL 路由白名单（?view= / pushState / popstate / 复制链接） ---------- */
     console.log('\n[14b] M4c URL 路由白名单');
@@ -628,6 +628,60 @@ function eq(actual, expected, name) {
     for (let i = 0; i < 51; i++) await cdp.eval(`__glass.undo.undo()`);
     const eH = await cdp.eval(`({ depth: __glass.undo.depth(), alpha: __glass.state.params.alpha })`);
     ok(eH.depth.u === 0 && eH.depth.r === 50 && eH.alpha === 0.5, 'M4e：连续撤销 50 次后栈空，再撤销为空操作（状态停在最早快照 0.5）', JSON.stringify(eH));
+
+    /* ---------- M4f：命令面板（可执行命令） ---------- */
+    console.log('\n[14d] M4f 命令面板');
+    await fresh();
+    // A. 聚焦即列出全部命令；输入过滤
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.focus(); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(250);
+    const cA = await cdp.eval(`(() => { const p = document.getElementById('cmdPalette'); const items = [...p.querySelectorAll('.cmdi[data-cmd]')].map(b => b.textContent.trim()); return { hidden: p.hidden, n: items.length, hasView: items.some(x => x.includes('前往')), hasPreset: items.some(x => x.includes('套用预设')), hasUndo: items.some(x => x.includes('撤销外观改动')), hasMode: items.some(x => x.includes('明暗 ·')), hasExport: items.some(x => x.includes('导出覆盖包')) }; })()`);
+    ok(cA.hidden === false && cA.n >= 12 && cA.hasView && cA.hasPreset && cA.hasUndo && cA.hasMode && cA.hasExport, 'M4f：聚焦命令框列出全部可执行命令（视图/预设/撤销/明暗/导出）', JSON.stringify(cA));
+    // B. 输入过滤 + Enter 执行切视图
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.value = '数据看板'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(200);
+    const cB = await cdp.eval(`(() => { const p = document.getElementById('cmdPalette'); const items = [...p.querySelectorAll('.cmdi[data-cmd]')].map(b => b.textContent.trim()); return { n: items.length, first: items[0] }; })()`);
+    ok(cB.n === 1 && cB.first.includes('数据看板'), 'M4f：输入过滤到唯一命令（前往数据看板）', JSON.stringify(cB));
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); })()`);
+    await sleep(400);
+    const cB2 = await cdp.eval(`(() => { const p = document.getElementById('cmdPalette'); const t = document.querySelector('.m-toast'); return { view: __glass.state.view, h1: document.querySelector('.greet h1').textContent, closed: p.hidden, toast: t && t.dataset.tone, title: t && t.querySelector('.m-toast__title')?.textContent }; })()`);
+    ok(cB2.view === '数据' && cB2.h1 === '数据看板' && cB2.closed === true && cB2.toast === 'info' && cB2.title === '已前往「数据看板」', 'M4f：Enter 执行切视图 → 视图切换 + 面板关闭 + info toast', JSON.stringify(cB2));
+    // C. ↑↓ 选择 + Enter 套用预设
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.focus(); i.value = '极简'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(200);
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); })()`);
+    await sleep(400);
+    const cC = await cdp.eval(`(() => { const t = document.querySelector('.m-toast'); return { alpha: __glass.state.params.alpha, toast: t && t.dataset.tone, title: t && t.querySelector('.m-toast__title')?.textContent }; })()`);
+    ok(cC.alpha === 1 && cC.toast === 'success' && cC.title === '已套用预设 · 极简', 'M4f：Enter 套用极简预设（alpha 1）+ success toast', JSON.stringify(cC));
+    // D. 撤销命令
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.focus(); i.value = '撤销外观'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(200);
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); })()`);
+    await sleep(400);
+    const cD = await cdp.eval(`(() => { const t = document.querySelector('.m-toast'); return { alpha: __glass.state.params.alpha, depth: __glass.undo.depth(), title: t && t.querySelector('.m-toast__title')?.textContent }; })()`);
+    ok(cD.alpha === 0.78 && cD.depth.u === 0 && cD.title === '已撤销外观改动', 'M4f：撤销命令执行（alpha 回 0.78）并出撤销 toast', JSON.stringify(cD));
+    // E. 明暗命令
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.focus(); i.value = '明暗 · 浅色'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(200);
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); })()`);
+    await sleep(400);
+    const cE = await cdp.eval(`({ mode: __glass.state.mode, bodyLight: document.body.classList.contains('light') })`);
+    ok(cE.mode === 'light' && cE.bodyLight, 'M4f：明暗命令切换到浅色', JSON.stringify(cE));
+    await cdp.eval(`__glass.setUser('mode', null, 'dark')`);
+    await sleep(200);
+    // F. Esc 关闭面板并清空输入
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.focus(); i.value = '预设'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(200);
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); })()`);
+    await sleep(200);
+    const cF = await cdp.eval(`(() => { const p = document.getElementById('cmdPalette'); return { hidden: p.hidden, value: document.getElementById('cmdInput').value }; })()`);
+    ok(cF.hidden === true && cF.value === '', 'M4f：Esc 关闭面板并清空输入');
+    // G. 无匹配 → 「没有匹配的命令」占位，Enter 无副作用
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.focus(); i.value = 'zzzz 不存在'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(200);
+    const cG = await cdp.eval(`(() => { const p = document.getElementById('cmdPalette'); const before = __glass.state.params.alpha; p.querySelector('.cmdi.none')?.click(); return { none: !!p.querySelector('.cmdi.none'), alpha: __glass.state.params.alpha, before }; })()`);
+    ok(cG.none === true && cG.alpha === cG.before, 'M4f：无匹配命令显示占位且 Enter/点击无副作用（Q37 命令框部分）', JSON.stringify(cG));
+    await fresh();
 
     // ================= 13. 全程异常汇总 =================
     console.log('\n[13] 运行期异常');

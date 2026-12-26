@@ -53,6 +53,7 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 | 持久化 | `saveState` `loadState` `stateToHash` `shouldUseHash` `sanitizeState` | localStorage `mgs.state.v2`（http）/ URL `#s=`（file 或存储不可用）；读取顺序 hash → v2 → v1 迁移；写回只发生在用户操作入口（首屏不落盘）；三入口共用 `sanitizeState/sanitizePackDef` 白名单净化（M4d） |
 | 路由 | `pushView` `readViewFromURL` `bindViewRouting`（M4c） | `?view=` 白名单（canonical id）+ pushState/popstate；只管视图、与 `#s=` 并存；file:// 不 pushState；`?view=` 合法覆盖存档视图、非法忽略 |
 | 撤销 | `intentUndo` `undoUser` `redoUser`（M4e） | 快照双栈（上限 50）：外观意图入栈（滑杆拖动 400ms 合并）、Ctrl+Z / Ctrl+Shift+Z、还原 = applyUserSnapshot（重取色 + apply + 落盘）；文本输入不劫持 |
+| 命令面板 | `commandList` `bindCmdPalette`（M4f） | 命令框聚焦 / 输入弹出 `#cmdPalette`：切视图 / 预设 / 撤销重做 / 明暗 / 设置 / 导出；执行 = 模拟点击既有标准入口（撤销栈 / 落盘单源）；↑↓ / Enter / Esc；命令清单按 `MGS_DATA` 动态生成 |
 | 反馈 | `toast` `confirmAction`（M4b） | Kit toast（success/error/warning，导入失败带重试）；「恢复推荐值 / 清除覆盖」走确认对话框 |
 | 壁纸 | `drawWallpaper` `setWall` | 生成/绘制到离屏 canvas |
 | 取色 | `extractSeed` `ringSeed` `pickCandidates` | 量化 → seed → 候选 |

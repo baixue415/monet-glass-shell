@@ -605,3 +605,14 @@ body.light .pack.on .dot{background:var(--primary)}
 .pack[draggable="true"]:active{cursor:grabbing}
 .pack.dragging{opacity:.45}
 .pack.dragover{box-shadow:inset 0 2px 0 var(--primary)}
+
+/* ---------- M4f：命令面板（命令框可执行命令下拉） ---------- */
+.cmdpal{position:fixed;z-index:64;min-width:300px;max-width:380px;max-height:300px;overflow:auto;
+  padding:4px;border-radius:10px;border:1px solid var(--line);
+  background:var(--bg);box-shadow:var(--shadow)}
+.cmdi{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:0;
+  background:transparent;color:var(--fg);font:inherit;text-align:left;border-radius:7px;cursor:pointer}
+.cmdi .ic{display:inline-flex;width:16px;height:16px;flex:none;color:var(--fg2)}
+.cmdi .ic svg{width:100%;height:100%}
+.cmdi:hover,.cmdi.sel{background:color-mix(in srgb, var(--fg) 7%, transparent)}
+.cmdi.none{color:var(--fg3);cursor:default}

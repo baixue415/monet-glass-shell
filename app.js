@@ -1018,6 +1018,7 @@ function bindUI() {
   if (toolSearch) toolSearch.addEventListener('click', focusCmd);
   const ci = document.getElementById('cmdInput');
   if (ci) {
+    const cmdPal = bindCmdPalette(ci);   // M4f：命令面板（可执行命令 + ↑↓/Enter/Esc）
     ci.addEventListener('input', () => {
       const q = ci.value.trim().toLowerCase();
       document.querySelectorAll('#modGrid .card').forEach(c => {
@@ -1025,7 +1026,12 @@ function bindUI() {
       });
     });
     ci.addEventListener('keydown', e => {
-      if (e.key === 'Escape') { ci.value = ''; ci.dispatchEvent(new Event('input')); ci.blur(); }
+      if (e.key === 'Escape') {
+        ci.value = '';
+        document.querySelectorAll('#modGrid .card').forEach(c => { c.style.display = ''; });
+        cmdPal.close();
+        ci.blur();
+      }
     });
   }
 
@@ -1382,6 +1388,115 @@ function undoUser() {
   redoStack.push(userSnapshot());
   applyUserSnapshot(undoStack.pop());
   toast({ title: '已撤销外观改动', description: 'Ctrl+Z 继续，Ctrl+Shift+Z 重做。', tone: 'info', action: { label: '重做', onClick: () => redoUser() } });
+}
+
+/* ---------------- 命令面板（M4f / R13）：命令框升级为可执行命令 ----------------
+   命令清单按 MGS_DATA 动态生成（切视图 / 预设 / 撤销重做 / 明暗 / 设置 / 导出）。
+   执行方式是「点一下既有的标准入口」（rail 项 / 预设按钮 / modeSeg 等）——
+   撤销栈、落盘、换肤与可访问性行为全部单源，不在面板里复制第二份逻辑。 */
+function commandList() {
+  const cmds = [];
+  DATA.nav.rail.concat(DATA.nav.tabs).forEach(it => {
+    if (!it || !it.id || !DATA.views[it.id]) return;
+    const dupe = cmds.some(c => c.id === 'view:' + it.id);
+    if (dupe) return;
+    cmds.push({
+      id: 'view:' + it.id, icon: it.icon || 'grid',
+      label: '前往「' + (it.label || it.id) + '」',
+      run: () => {
+        document.querySelector('.rail-item[data-view="' + it.id + '"]')?.click();
+        toast({ title: '已前往「' + (it.label || it.id) + '」', tone: 'info' });
+      },
+    });
+  });
+  Object.keys(PRESETS).forEach(k => {
+    cmds.push({
+      id: 'preset:' + k, icon: 'sliders',
+      label: '套用预设 · ' + PRESETS[k].name + '（' + PRESETS[k].label + '）',
+      run: () => {
+        document.querySelector('.preset[data-preset="' + k + '"]')?.click();
+        toast({ title: '已套用预设 · ' + PRESETS[k].name, description: '可按 Ctrl+Z 撤销。', tone: 'success' });
+      },
+    });
+  });
+  cmds.push({ id: 'undo', icon: 'refresh', label: '撤销外观改动（Ctrl+Z）', run: () => undoUser() });
+  cmds.push({ id: 'redo', icon: 'refresh', label: '重做外观改动（Ctrl+Shift+Z）', run: () => redoUser() });
+  ['dark', 'light'].forEach(m => {
+    cmds.push({
+      id: 'mode:' + m, icon: m === 'dark' ? 'moon' : 'sun',
+      label: '明暗 · ' + (m === 'dark' ? '深色' : '浅色'),
+      run: () => {
+        document.querySelector('#modeSeg button[data-mode="' + m + '"]')?.click();
+        toast({ title: '明暗已切换 · ' + (m === 'dark' ? '深色' : '浅色'), tone: 'info' });
+      },
+    });
+  });
+  cmds.push({ id: 'settings', icon: 'sliders', label: '打开外观与皮肤设置', run: () => openSettings() });
+  cmds.push({ id: 'export', icon: 'doc', label: '导出覆盖包到剪贴板', run: () => exportPack() });
+  return cmds;
+}
+
+// 命令面板下拉：动态构建一次，按 query 过滤；↑↓ 选择、Enter 执行、Esc / 外点关闭
+function bindCmdPalette(ci) {
+  const pal = document.createElement('div');
+  pal.id = 'cmdPalette';
+  pal.className = 'cmdpal';
+  pal.hidden = true;
+  document.body.appendChild(pal);
+  let items = [], sel = 0;
+
+  const close = () => { pal.hidden = true; sel = 0; };
+  const render = q => {
+    const ql = (q || '').toLowerCase();
+    items = commandList().filter(c => !ql || c.label.toLowerCase().includes(ql));
+    pal.innerHTML = items.length
+      ? items.map((c, i) =>
+          `<button type="button" class="cmdi${i === sel ? ' sel' : ''}" data-cmd="${esc(c.id)}">` +
+          `<span class="ic"><svg viewBox="0 0 16 16" fill="none">${ICONS[c.icon] || ICONS.grid}</svg></span>` +
+          `<span>${esc(c.label)}</span></button>`).join('')
+      : '<div class="cmdi none">没有匹配的命令</div>';
+    const r = ci.getBoundingClientRect();
+    pal.style.left = Math.round(r.left) + 'px';
+    pal.style.top = Math.round(r.bottom + 6) + 'px';
+    pal.style.width = Math.max(300, Math.round(r.width)) + 'px';
+    pal.hidden = false;
+  };
+  const runSel = () => {
+    const c = items[sel];
+    if (!c) return;
+    close();
+    ci.value = '';
+    ci.dispatchEvent(new Event('input', { bubbles: true }));
+    c.run();
+    ci.blur();
+  };
+
+  ci.addEventListener('input', () => { sel = 0; render(ci.value.trim()); });
+  ci.addEventListener('focus', () => { sel = 0; render(ci.value.trim()); });
+  ci.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (pal.hidden || !items.length) return;
+      e.preventDefault();
+      sel = (sel + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length;
+      render(ci.value.trim());
+      pal.querySelector('.cmdi.sel')?.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      runSel();
+    } else if (e.key === 'Escape') {
+      close();
+    }
+  });
+  pal.addEventListener('click', e => {
+    const b = e.target.closest('.cmdi[data-cmd]');
+    if (!b) return;
+    sel = items.findIndex(c => c.id === b.dataset.cmd);
+    runSel();
+  });
+  document.addEventListener('click', e => {
+    if (!pal.hidden && !e.target.closest('.cmd') && !e.target.closest('.cmdpal')) close();
+  });
+  return { close };
 }
 
 function redoUser() {
