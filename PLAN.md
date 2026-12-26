@@ -68,3 +68,17 @@
 | R16 | 测试分层：框架不变量（数据无关）vs demo 快照（读 `demo-data.js` 生成期望） | A | S3-9 / §6.4 | Q31 | backlog |
 
 > 范围变更记录：2026-12-19 新增本节（仅候选登记，不改动 T1–T9 承诺与状态；不排期）；用户选择「先只归档 + 写候选 backlog + 复制原文到 docs/refs」。
+---
+
+## 阶段三：M4 并入 monet-ui-kit + 壳层四件（2026-12-26 启动）
+
+> 计划与逐切片验收明细见 `docs/M4-PLAN.md`（切片 M4a–M4f、决策 D1–D6、风险与边界）；本表只登记已开工切片的状态。
+
+| ID | 任务 | 验收标准（可检验） | 状态 | 证据 |
+|----|------|------------------|------|------|
+| T10 | M4a 引擎统一：求解数学单源到 `vendor/core.js`（monet-ui-kit v0.4.0 core 副本），app.js 薄适配，verify.js 直接加载同一实现 | `npm run check` 全绿：verify **5,279** ✓（断言数不变）、smoke 87 → **88**（+ MGS_CORE 单源断言）；app.js 不再含 solveGlass/solveBare/slotAlpha 实现；ARCHITECTURE 技术债表核销 | done | CHANGELOG「2026-12-26 · M4a」条目；DECISIONS D12；ISSUES Q17 answered |
+| T11 | M4d 持久化 schema/迁移（R1）：`mgs.state.v2` + v1→v2 迁移器 + sanitize（URL #s= 与 .pack 共用） | 按 M4-PLAN §1 M4d 验收 | pending | — |
+| T12 | M4b 标准件替换·第一批（R4）：写 49 个 `--md-sys-color-*` + vendor kit tokens/kit.css/monet-kit.js；4 处 alert → Kit toast；危险操作补确认 | 按 M4-PLAN §1 M4b 验收 | pending | — |
+| T13 | M4c URL 路由白名单（R9）：`?view=` 白名单 + pushState/popstate + 复制视图链接 | 按 M4-PLAN §1 M4c 验收 | pending | — |
+| T14 | M4e 外观撤销栈（R15）：Ctrl+Z / Ctrl+Shift+Z，外观意图入栈、拖动合并、上限 50 | 按 M4-PLAN §1 M4e 验收 | pending | — |
+| T15 | M4f 命令面板升级（R13）：可执行命令 + 键盘选择 + toast 反馈 | 按 M4-PLAN §1 M4f 验收 | pending | — |

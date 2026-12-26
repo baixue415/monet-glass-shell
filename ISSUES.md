@@ -20,7 +20,7 @@
 | Q14 | 裸文字模式下「最近打开」实测最低 3.94:1（tone 10 仍 <4.5）——如实标「未达标」是否可接受，还是要给兜底（加深 scrim/强制底板）？ | open | 待用户判定（基线数据在 EVIDENCE/20261219-baseline-test2.json · S4；当前行为保持如实标记） |
 | Q15 | 演示内容与视图不一致：卡片名不在视图表走兜底；抽屉 5 项 vs 标签 3 项只做单向映射 | answered | 全部演示内容集中 `demo-data.js`（`window.MGS_DATA`），`renderNav()/renderRecent()` 渲染；canonical id 统一；`setData()` 运行时替换；卡片兜底 `keepNav` 保持分区高亮（smoke §1/§8） |
 | Q16 | 标签栏 `.tab.add`（+）是死按钮：点击无任何反应，违反 CONTRIBUTING 禁区「不留假按钮」 | answered | 移除按钮与对应 CSS（DECISIONS D6）；smoke 断言不存在 `.tab.add` |
-| Q17 | 纯函数/求解仍耦合在 `app.js` 闭包里，`verify.js` 只能镜像算法（尽管常量已抽源码） | deferred | 触发条件：下次要做单元测试、多端复用（Electron 主进程/其它壳）或再次出现求解逻辑漂移时，拆零 DOM 的 `core.js`（DECISIONS D5） |
+| Q17 | 纯函数/求解仍耦合在 `app.js` 闭包里，`verify.js` 只能镜像算法（尽管常量已抽源码） | answered | 已解决（2026-12-26 M4a）：求解数学单源 `vendor/core.js`（monet-ui-kit core 副本），app.js 薄适配、verify.js 直接加载同一实现（DECISIONS D12） |
 | Q18 | 浮层阴影滑杆无任何效果：`--shadow` 在 CSS 中 0 处引用；0↔1↔2 切换 389 个元素 boxShadow 变化数 = 0（Q11 后的假控件） | open | 反例：EVIDENCE/20261219-T6-audit-test.json · B_shadow（P1） |
 | Q19 | 圆角系数只覆盖 24/388 元素（`.cmd/.card/.ic/.recent/.row/.pcard`）；其余 25 处圆角为字面量（3/4/5/6/7/8/9/10/12px、50%）；`--r-lg` 0 引用 | open | 反例：audit-test · C_radius；见 reports docs/UI-AUDIT.md §4（P2） |
 | Q20 | 候选色卡重算漂移：点选卡片后 `extractSeed` 重跑量化，4 张候选 seed 全部偏移，`manualSeed` 不在新候选 → 被选卡立即且刷新后都无 `.on`；候选列表与所选种子不一致 | open | 反例：EVIDENCE/20261219-T6-audit-mini-test.json · seedHighlight（P1） |

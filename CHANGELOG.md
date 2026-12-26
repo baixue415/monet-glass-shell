@@ -5,6 +5,23 @@
 
 ---
 
+## 2026-12-26 · M4a：求解数学单源到 vendor/core.js（monet-ui-kit core）
+
+**做了什么**
+- 新增 `vendor/core.js`：monet-ui-kit v0.4.0 `src/core.js` 的脚本化副本（ESM → IIFE，仅去 `export` 并挂 `window.MGS_CORE`，算法逐字未改）；`build.js` 内联进 shell.html（+8.0 KB）。
+- `app.js` 删除本地求解实现（`clamp / lin / lum / contrast / argbToRgb / rgbToArgb / toHex / hexToRgb / mix / rgba / TARGET_CR / slotAlpha / TONES / LIGHT_TONES / coverRect / solveBare / solveGlass` 与 `sampleRect` 的采样循环），改为 `window.MGS_CORE` 解构 + 薄适配（`solveGlass(B, a, auto, off)` → `CORE.solveGlass(B, {…, light: S.activeMode, neutral: nToneRgb, toneOf})`）；壳特有的上下文（中性板 `S.pal.n1`、HCT `toneOf`、明暗）留在壳里。
+- `verify.js` 改为直接加载同一份 `vendor/core.js` 测真实实现；不再源码正则镜像 `solveGlass / solveBare / slotAlpha`（仅 solveBare 候选集清单仍从 core 源码抽取作诚实性参照）。
+- `test/smoke.js` +1 断言：`window.MGS_CORE` 存在且被页面使用（87 → 88 项）。
+
+**为什么这么定**
+- 落地 ARCHITECTURE 技术债 D5 / ISSUES Q17（触发条件「再次出现求解逻辑漂移」已成立：monet-ui-kit 与本仓各持一份同源求解）。
+- 选「复制 + 同步规则」而非跨工作区读取或 npm 依赖：保持本仓零依赖、离线可构建；kit 侧有 51 万+ 不变量与像素对账，算法改动先在那边验证再同步本仓副本（见 DECISIONS D12）。
+- 保留壳的 `apply()` 管线与槽上下文不换：M4a 只统一纯函数，管线与状态模型属于后续切片（见 docs/M4-PLAN.md）。
+
+**验收**：`npm run check` 全绿 —— verify **5,279** ✓（断言数不变）、smoke **88** ✓（87+1）、`shell.html` 203.8 KB（+8.0 KB core）。
+
+---
+
 ## 2026-12-19 · 需求对齐：v0.0.4 前端交互映射 × 本项目（分析）
 
 - 新增 `docs/REQ-ALIGNMENT-v0.0.4.md`：14 条判断标准逐项打分、14 类数据适用性（本壳只承载 #1 标量 / #2 列表 / #10 极简文件 / #13 Schema 配置）、四层动作与六横切轴现状、S1–S4 取舍（采纳/最小采纳/N/A+理由）、角色 5 主类 × 组件族 6 类 × 数据 14 谱系三轴对照、候选需求 R1–R16 分层 A/B/C 与路线建议

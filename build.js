@@ -1,4 +1,4 @@
-/* 把 index.html + app.css + demo-data.js + app.js + mcu.iife.js 打包成单文件 shell.html */
+/* 把 index.html + app.css + demo-data.js + vendor/core.js + app.js + mcu.iife.js 打包成单文件 shell.html */
 const fs = require('fs');
 const path = require('path');
 const dir = __dirname;
@@ -19,14 +19,16 @@ const css = read('app.css');
 const data = read('demo-data.js');
 const js = read('app.js');
 const mcu = read('mcu.iife.js');
+const corejs = read('vendor/core.js');
 
 const before = html.length;
 html = inject(html, '<link rel="stylesheet" href="app.css">', '<style>\n' + css + '\n</style>', 'app.css');
 html = inject(html, '<script src="mcu.iife.js"></script>', '<script>\n' + safe(mcu) + '\n</script>', 'mcu.iife.js');
 html = inject(html, '<script src="demo-data.js"></script>', '<script>\n' + safe(data) + '\n</script>', 'demo-data.js');
+html = inject(html, '<script src="vendor/core.js"></script>', '<script>\n' + safe(corejs) + '\n</script>', 'vendor/core.js');
 html = inject(html, '<script src="app.js"></script>', '<script>\n' + safe(js) + '\n</script>', 'app.js');
 
-if (/href="app\.css"|src="app\.js"|src="mcu\.iife\.js"|src="demo-data\.js"/.test(html)) {
+if (/href="app\.css"|src="app\.js"|src="mcu\.iife\.js"|src="demo-data\.js"|src="vendor\/core\.js"/.test(html)) {
   console.error('✗ 内联失败：仍有外链引用');
   process.exit(1);
 }
@@ -36,5 +38,6 @@ fs.writeFileSync(out, html);
 console.log('✓ shell.html 生成：' + (html.length / 1024).toFixed(1) + ' KB（源 ' + (before / 1024).toFixed(1) + ' KB）');
 console.log('  style    : ' + (css.length / 1024).toFixed(1) + ' KB');
 console.log('  demo-data: ' + (data.length / 1024).toFixed(1) + ' KB');
+console.log('  core     : ' + (corejs.length / 1024).toFixed(1) + ' KB');
 console.log('  app.js   : ' + (js.length / 1024).toFixed(1) + ' KB');
 console.log('  MCU      : ' + (mcu.length / 1024).toFixed(1) + ' KB');

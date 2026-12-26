@@ -46,7 +46,7 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 
 | 段 | 主要函数 | 职责 |
 |---|---|---|
-| 色彩工具 | `lin` `lum` `contrast` `mix` `esc` | 纯函数，无状态 |
+| 色彩工具 | `lin` `lum` `contrast` `mix` `esc` | 纯函数，无状态；除 `esc` 外单源 `vendor/core.js`（M4a，monet-ui-kit core 副本） |
 | 状态 | `S` `LAYERS` `LAYER_ORDER` | 见上 |
 | 包合并 | `resolveLayers` `syncSnapshot` `syncAll` `setUser` `clearUser` `slotOwner` | 三层叠加、快照派生、写入与清空；取色规则变了自动重取色 |
 | 持久化 | `saveState` `loadState` `stateToHash` `shouldUseHash` | localStorage（http）/ URL `#s=`（file 或存储不可用）；`boot` 第一步读回、首屏不落盘 |
@@ -54,16 +54,16 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 | 取色 | `extractSeed` `ringSeed` `pickCandidates` | 量化 → seed → 候选 |
 | 色板 | `buildPal` | CorePalette + 钳制中性板 |
 | 采样 | `rebuildSample` `sampleRect` | 低分辨率采样画布 |
-| 求解 | `solveGlass` `solveBare` | 遍历 tone 求对比度；自动抬升按 0.05 整数步进到 1.0 |
+| 求解 | `solveGlass` `solveBare` | 遍历 tone 求对比度；自动抬升按 0.05 整数步进到 1.0；数学实现单源 `vendor/core.js`（M4a），此处只做壳上下文适配（中性板 / toneOf / 明暗） |
 | 收集/应用 | `collect` `apply` | 找到目标 → 算 → 写样式（玻璃/裸文字分支互切时都复位 borderColor） |
 | 数据层 | `DATA` `normalizeData` `viewIdFor` `viewFor` `renderNav` `renderRecent` `setData` | `window.MGS_DATA` → 导航/最近打开/视图；canonical view id；运行时整体替换 |
 | 渲染 | `renderAA` `renderPalette` `renderMini` `renderPacks` `renderSeedGrid` … | 设置页各区块（`renderMini` 对裸文字 `G=null` 透明处理） |
 | 交互 | `bindUI` `bindPacks` | 事件绑定（导航/卡片/最近打开走委托，重渲染不用重绑；空格键放行输入控件） |
 | 视图 | `renderView` `renderModules` `buildModules` | 主区内容切换 + 抽屉/标签两侧按同一个 id 同亮；不落盘 |
 | 启动 | `boot` | 装配顺序：`loadState` → URL 参数 → 渲染骨架 → `syncSnapshot` → 取色 → 控件 → `apply` |
-| 测试 | `verify.js` / `test/smoke.js` / `test/cdp.js` | 离线不变量（源码抽常量）+ 无头 Chrome 端到端 87 项断言 |
+| 测试 | `verify.js` / `test/smoke.js` / `test/cdp.js` | 离线不变量（直接加载 vendor/core.js 同一实现）+ 无头 Chrome 端到端 88 项断言 |
 
-**依赖方向**：工具 ← 状态 ← 逻辑 ← 渲染 ← 交互 ← boot。上层可以调用下层，反向不允许。
+**依赖方向**：工具 ← 状态 ← 逻辑 ← 渲染 ← 交互 ← boot。上层可以调用下层，反向不允许。求解数学（色彩工具 / solveGlass / solveBare / slotAlpha）自 M4a 起单源 `vendor/core.js`（monet-ui-kit core 副本），app.js 与 verify.js 都消费同一份。
 
 ---
 
@@ -101,7 +101,7 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 |---|---|---|---|
 | `apply()` 89 行 | app.js | 改一处易伤另一处 | 拆出 `writeVars()` / `solveTargets()` |
 | `bindUI()` 161 行 | app.js | 新增控件容易漏绑 | 按区块拆成 `bindEditor` / `bindViewer` |
-| 纯函数与状态求解混在 `app.js` | app.js | `verify.js` 只能镜像 `solveGlass/solveBare` 的算法（常量已抽源码） | 拆出零 DOM 的 `core.js`，供 `verify.js` 直接引用（见 DECISIONS D5，延期） |
+| ~~纯函数与状态求解混在 `app.js`~~ | app.js / vendor/core.js | 已解决（2026-12-26，M4a）：求解数学单源到 `vendor/core.js`（monet-ui-kit core 副本），`verify.js` 直接加载同一实现 | 已完成：见 DECISIONS D12 |
 | 存储 schema 无迁移器 | `loadState` | `v !== 1` 直接忽略 | 宿主接管时顺带做 |
 | 单文件 199.6 KB | shell.html | Web 端首屏 | 按需拆分包 |
 | 视图内容是演示态 | `demo-data.js` | 只演示结构，无真实数据源 | 宿主用 `__glass.setData()` 接真实数据 |
@@ -109,6 +109,7 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 | 拖拽排序无自动化 | `bindPacks` | 依赖手工验证 | CDP 的 `Input.dispatchDragEvent` 可补 |
 
 > 已解决（2026-12-19）：UI 层零测试 → `test/smoke.js` 87 项断言；`file://` 持久化 → 启动读档 + hash 兜底已自动化验证；无版本控制 → git 已接入。
+> 已解决（2026-12-26，M4a）：求解数学单源 `vendor/core.js`（monet-ui-kit core 副本），verify.js 直接引用同一实现；D5 / ISSUES Q17 落地。
 
 ## 七、性能特征
 

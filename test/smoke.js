@@ -106,6 +106,7 @@ function eq(actual, expected, name) {
     }; })()`);
     eq(s0.n, 13, '首屏求解结果 13 项');
     ok(s0.minCR >= 4.5, '首屏最低对比度 ≥ 4.5', 'minCR=' + s0.minCR.toFixed(2));
+    ok(await cdp.eval(`!!(window.MGS_CORE && typeof window.MGS_CORE.solveGlass === 'function' && typeof window.MGS_CORE.solveBare === 'function' && window.MGS_CORE.TARGET_CR === 4.5)`), 'M4a：求解数学单源（window.MGS_CORE 来自 vendor/core.js，app.js 不再自带实现）');
     ok(s0.bad === 0 && s0.adjusted === 0, '首屏无未达标、无抬升');
     ok(s0.params.alpha === 0.78 && s0.params.blur === 24 && s0.params.radius === 1 && s0.params.shadow === 1, '默认参数来自基础包', JSON.stringify(s0.params));
     ok(s0.slots.nav === 0.16 && s0.slots.card === -0.14 && s0.slots.cmd === -0.06 && s0.slots.list === -0.16 && s0.slots.rail === -0.3, '槽偏移来自 app 包覆盖', JSON.stringify(s0.slots));

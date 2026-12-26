@@ -7,18 +7,11 @@
 const M = window.MCU;
 if (!M) { document.body.innerHTML = '<pre style="padding:40px;color:#f66">MCU 未加载</pre>'; return; }
 
-/* ---------------- 基础色彩工具 ---------------- */
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-const lum = c => 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
-const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
-const argbToRgb = n => ({ r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 });
-const rgbToArgb = c => (0xff000000 | (c.r << 16) | (c.g << 8) | c.b) >>> 0;
-const toHex = c => '#' + [c.r, c.g, c.b].map(v => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');
-const hexToRgb = h => { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(x => x + x).join('');
-  return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16) }; };
-const mix = (G, B, a) => ({ r: G.r * a + B.r * (1 - a), g: G.g * a + B.g * (1 - a), b: G.b * a + B.b * (1 - a) });
-const rgba = (c, a) => `rgba(${Math.round(c.r)},${Math.round(c.g)},${Math.round(c.b)},${(+a).toFixed(3)})`;
+/* ---------------- 基础色彩工具（M4a：单源来自 vendor/core.js，本地不再实现） ---------------- */
+const CORE = window.MGS_CORE;
+if (!CORE) { document.body.innerHTML = '<pre style="padding:40px;color:#f66">MGS core（vendor/core.js）未加载</pre>'; return; }
+const { clamp, lin, lum, contrast, argbToRgb, rgbToArgb, toHex, hexToRgb, mix, rgba,
+  TARGET_CR, slotAlpha, TONES, LIGHT_TONES, coverRect, sampleFromData } = CORE;
 // 任何来自外部（导入的包、用户输入、后端数据）的字符串进 innerHTML 前都要过这里
 const esc = s => String(s).replace(/[&<>"']/g, c => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
@@ -166,16 +159,7 @@ const PRESETS = {
 const SHADOWS = ['none', '0 8px 24px rgba(0,0,0,.20)', '0 16px 40px rgba(0,0,0,.32)'];
 // 圆角基准：CSS :root 里只是首帧兜底，实际由这里驱动
 const RADIUS_BASE = { sm: 8, md: 12, lg: 20 };
-// 对比度目标（WCAG AA 正文）。改这里会同时影响求解与文案
-const TARGET_CR = 4.5;
-// 偏移在 0/1 端点自动归零：拉到 100% 就是完全不透明，拉到 0% 就是全透
-function slotAlpha(userA, off) {
-  const k = 4 * userA * (1 - userA);   // 中段最强，两端归零
-  return clamp(userA + (off || 0) * k, 0, 1);
-}
-
-const TONES = [15, 12, 18, 22, 26, 30, 34, 38, 42, 10, 46, 52, 58, 64, 70, 78];
-const LIGHT_TONES = [96, 94, 92, 90, 88, 86, 84, 80, 98, 76, 72, 68, 62];
+// TARGET_CR / slotAlpha / TONES / LIGHT_TONES / coverRect 已单源到 vendor/core.js（M4a），在顶部解构
 
 /* ---------------- 壁纸 ---------------- */
 function ensureBg() {
@@ -450,11 +434,7 @@ function buildPal(seed) {
 const samp = document.createElement('canvas');
 const sctx = samp.getContext('2d', { willReadFrequently: true });
 
-function coverRect(iw, ih, dw, dh) {
-  const ir = iw / ih, dr = dw / dh;
-  if (ir > dr) { const sw = ih * dr; return { sx: (iw - sw) / 2, sy: 0, sw, sh: ih }; }
-  const sh = iw / dr; return { sx: 0, sy: (ih - sh) / 2, sw: iw, sh };
-}
+/* coverRect 单源到 vendor/core.js（顶部解构），rebuildSample 直接消费 */
 
 function rebuildSample() {
   samp.width = S.SW; samp.height = S.SH;
@@ -468,90 +448,26 @@ function rebuildSample() {
 }
 
 function sampleRect(rect) {
-  const sx = S.SW / Math.max(1, window.innerWidth);
-  const sy = S.SH / Math.max(1, window.innerHeight);
-  const pad = S.params.blur;
-  const x0 = clamp((rect.left - pad) * sx, 0, S.SW - 1);
-  const x1 = clamp((rect.right + pad) * sx, 1, S.SW);
-  const y0 = clamp((rect.top - pad) * sy, 0, S.SH - 1);
-  const y1 = clamp((rect.bottom + pad) * sy, 1, S.SH);
-  const d = S.sampleData;
-  let r = 0, g = 0, b = 0, n = 0;
-  for (let y = Math.floor(y0); y < Math.ceil(y1); y++) {
-    for (let x = Math.floor(x0); x < Math.ceil(x1); x++) {
-      const i = (y * S.SW + x) * 4;
-      r += d[i]; g += d[i + 1]; b += d[i + 2]; n++;
-    }
-  }
-  if (!n) return { r: 22, g: 18, b: 15 };
-  return { r: r / n, g: g / n, b: b / n };
+  /* M4a：采样数学单源到 vendor/core.js 的 sampleFromData（与原实现逐字等价） */
+  return CORE.sampleFromData(S.sampleData, S.SW, S.SH, window.innerWidth, window.innerHeight, rect, S.params.blur);
 }
 
-/* ---------------- 求解 ---------------- */
-// 零不透明度：没有底板，只有裸文字压在壁纸上，只能换前景色
+/* ---------------- 求解（M4a：数学单源到 vendor/core.js，这里只提供壳的上下文） ---------------- */
+// 中性板 tone → rgb（与 monet-ui-kit 的 neutral 注入一致）；toneOf 走真实 HCT（与原实现一致）
+const nToneRgb = t => argbToRgb(S.pal.n1.tone(t));
+const toneOf = rgb => M.Hct.fromInt(rgbToArgb(rgb)).tone;
+
 function solveBare(B) {
-  const bt = M.Hct.fromInt(rgbToArgb(B)).tone;
-  const cands = bt > 50 ? [20, 10, 30, 15, 40, 50] : [95, 90, 99, 100, 80, 70];
-  let best = null;
-  for (const t of cands) {
-    const F = argbToRgb(S.pal.n1.tone(t));
-    const ratio = contrast(F, B);
-    const r = { F, G: null, C: B, alpha: 0, tone: t, ratio, ok: ratio >= TARGET_CR, mode: 'bare', adjusted: false };
-    if (r.ok) return r;
-    if (!best || ratio > best.ratio) best = r;
-  }
-  return best;
+  return CORE.solveBare(B, { neutral: nToneRgb, toneOf });
 }
 
 function solveGlass(B, baseAlpha, auto, toneOff) {
-  if (baseAlpha < 0.02) return solveBare(B);
-
-  const light = S.activeMode === 'light';
-  const a0 = clamp(baseAlpha, 0, 1);
-  const bt = M.Hct.fromInt(rgbToArgb(B)).tone;
-
-  // 深色档：玻璃落在暗区，暗背景处略亮（浮起）、亮背景处明显更暗（压住）
-  // 浅色档：玻璃落在亮区，暗背景处更白、亮背景处略灰（下沉一点）
-  const F = argbToRgb(S.pal.n1.tone(light ? 15 : 95));
-  // 分区取色的强度随不透明度衰减：全透时光看背景，不透明时趋同于统一基色
-  const wBg = 1 - a0 * 0.8;   // 不透明度越高，分区取色权重越低（趋同统一基色）
-  const wantBg = light ? clamp(Math.round(bt) + 8, 86, 98) : clamp(Math.round(bt) + 8, 14, 34);
-  const wantFlat = light ? 92 : 24;
-  // 层级靠 tone 差表达（Monet 的淡化/深化），浅色档方向取反：
-  // 深色档导航更暗=更沉，浅色档导航更白=更实
-  const tOff = light ? -(toneOff || 0) : (toneOff || 0);
-  const want = clamp(Math.round(wantFlat + (wantBg - wantFlat) * wBg) + tOff,
-    light ? 78 : 6, light ? 99 : 46);
-  const pool = light ? LIGHT_TONES : TONES;
-  const order = pool.slice().sort((x, y) => Math.abs(x - want) - Math.abs(y - want));
-  const pushTone = light ? 96 : 15;
-
-  for (const t of order) {
-    const G = argbToRgb(S.pal.n1.tone(t));
-    const C = mix(G, B, a0);
-    const ratio = contrast(F, C);
-    if (ratio >= TARGET_CR) return { F, G, C, alpha: a0, tone: t, ratio, ok: true, adjusted: false, want, mode: 'glass' };
-  }
-
-  // 用户给的不透明度不够 → 自动模式才允许抬
-  // 以 0.05 为步长抬到 1.0（整数步进，避免浮点累加漏掉 1.0 这一档）
-  if (auto) {
-    const Gp = argbToRgb(S.pal.n1.tone(pushTone));
-    for (let step = Math.floor(a0 * 20 + 1e-9) + 1; step <= 20; step++) {
-      const a = step / 20;
-      const C = mix(Gp, B, a);
-      const ratio = contrast(F, C);
-      if (ratio >= TARGET_CR) return { F, G: Gp, C, alpha: a, tone: pushTone, ratio, ok: true, adjusted: true, req: a0, want, mode: 'glass' };
-    }
-    const C = mix(Gp, B, 1);
-    return { F, G: Gp, C, alpha: 1, tone: pushTone, ratio: contrast(F, C), ok: false, adjusted: true, req: a0, want, mode: 'glass' };
-  }
-
-  // 自动模式关闭：保持用户设定，如实标记不达标
-  const t0 = order[0];
-  const G0 = argbToRgb(S.pal.n1.tone(t0));
-  const C0 = mix(G0, B, a0);
-  return { F, G: G0, C: C0, alpha: a0, tone: t0, ratio: contrast(F, C0), ok: false, adjusted: false, want, mode: 'glass' };
+  return CORE.solveGlass(B, {
+    baseAlpha, auto, toneOff,
+    light: S.activeMode === 'light',
+    neutral: nToneRgb,
+    toneOf,
+  });
 }
 
 /* ---------------- 目标收集 ---------------- */
