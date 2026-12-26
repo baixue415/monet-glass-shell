@@ -53,6 +53,7 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 | 持久化 | `saveState` `loadState` `stateToHash` `shouldUseHash` `sanitizeState` | localStorage `mgs.state.v2`（http）/ URL `#s=`（file 或存储不可用）；读取顺序 hash → v2 → v1 迁移；写回只发生在用户操作入口（首屏不落盘）；三入口共用 `sanitizeState/sanitizePackDef` 白名单净化（M4d） |
 | 路由 | `pushView` `readViewFromURL` `bindViewRouting`（M4c） | `?view=` 白名单（canonical id）+ pushState/popstate；只管视图、与 `#s=` 并存；file:// 不 pushState；`?view=` 合法覆盖存档视图、非法忽略 |
 | 撤销 | `intentUndo` `undoUser` `redoUser`（M4e） | 快照双栈（上限 50）：外观意图入栈（滑杆拖动 400ms 合并）、Ctrl+Z / Ctrl+Shift+Z、还原 = applyUserSnapshot（重取色 + apply + 落盘）；文本输入不劫持 |
+| 跨标签同步 | `syncBroadcast` `noteRemoteState` `adoptRemoteState` `keepRemoteState` `bindSync`（M5b） | 存档带 `rev/savedAt`；BroadcastChannel + storage 事件 + focus/可见性 rev 对账三路；收到变更只出 `#syncBanner` 横幅（Kit .m-alert[banner]）：采用 = 读回净化应用不回写不广播（防乒乓）、保持 = 忽略该 rev 直到对方再改；不做字段级合并 |
 | 命令面板 | `commandList` `bindCmdPalette`（M4f） | 命令框聚焦 / 输入弹出 `#cmdPalette`：切视图 / 预设 / 撤销重做 / 明暗 / 设置 / 导出；执行 = 模拟点击既有标准入口（撤销栈 / 落盘单源）；↑↓ / Enter / Esc；命令清单按 `MGS_DATA` 动态生成 |
 | 反馈 | `toast` `confirmAction`（M4b） | Kit toast（success/error/warning，导入失败带重试）；「恢复推荐值 / 清除覆盖」走确认对话框 |
 | 壁纸 | `drawWallpaper` `setWall` | 生成/绘制到离屏 canvas |
@@ -119,6 +120,7 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 > 已解决（2026-12-26，M4d）：存储 schema v2 + v1 迁移器 + 三入口共用净化；Q26 / Q27 / Q28 落地（见 DECISIONS D13）。
 > 已解决（2026-12-26，M4c）：`?view=` 白名单路由 + pushState/popstate + 复制视图链接；Q40 落地（见 DECISIONS D15）。
 > 已解决（2026-12-26，M4e）：外观撤销栈（快照双栈 + 拖动合并 + 键盘）；Q36 的「破坏性不可逆 / 无撤销」部分落地（见 DECISIONS D16）。
+> 已解决（2026-12-26，M5b）：跨标签同步 + 恢复横幅（rev 对账 + BroadcastChannel/storage 双通道 + focus 兜底）；Q41 落地（见 DECISIONS D19）。
 > 已解决（2026-12-26，M4b）：原生 alert 全部下岗（hook 断言 0 次），反馈走 Kit toast、破坏性操作走确认对话框；49 个 `--md-sys-color-*` 随 apply() 写 :root（见 DECISIONS D14）。
 
 ## 七、性能特征

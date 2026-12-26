@@ -41,6 +41,22 @@
   </header>
 
   <main class="main">
+    <!-- M5b：跨标签同步横幅（固定于内容区顶部，不随视图重渲染；Kit .m-alert[banner] 标准件） -->
+    <div id="syncBanner" hidden>
+      <div class="m-alert" data-layout="banner" data-tone="info">
+        <span class="m-alert__icon" data-part="icon"></span>
+        <div class="m-alert__body">
+          <p class="m-alert__title">另一窗口已更新外观</p>
+          <p class="m-alert__desc">可采用最新外观覆盖本窗口，或保持当前不被覆盖。</p>
+        </div>
+        <button type="button" class="m-btn" data-variant="tonal" data-size="sm" data-sync-apply>采用最新</button>
+        <button type="button" class="m-btn" data-variant="text" data-size="sm" data-sync-keep>保持当前</button>
+        <button type="button" class="m-icon-btn" data-size="sm" data-m-alert-close aria-label="关闭提示">
+          <span class="m-icon" data-m-icon="x"></span>
+        </button>
+      </div>
+    </div>
+
     <div class="greet">
       <div class="date"></div>
       <h1></h1>

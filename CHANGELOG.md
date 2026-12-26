@@ -5,6 +5,26 @@
 
 ---
 
+## 2026-12-26 · M5b：跨标签同步（R10 / Q41）——横幅提示，不自动覆盖
+
+**做了什么**
+- 存档版本号：`saveState()` 每次写入自增 `rev` 并记 `savedAt`；`sanitizeState` 白名单放行两字段（旧档 / v1 迁移无 `rev` → 0）。`__glass.state` 暴露 `rev / savedAt`。
+- 双通道 + 兜底：`BroadcastChannel('mgs.sync')` + `storage` 事件互为冗余；**窗口 focus / 回到可见时按 rev 对账**——两条事件通道都失效（或 file://）也能发现落后。
+- 恢复横幅（Kit `.m-alert[banner]` 标准件，固定于内容区顶部 `#syncBanner`，不随视图重渲染）：「另一窗口已更新外观（HH:mm）· **采用最新** / **保持当前**」。
+  - **采用** = 从 localStorage 读回 → `sanitizeState` → `applySanitizedState`（与 loadState 共用同一套字段语义）→ `syncAll` 重求解；**不回写、不广播**——存储里已是同一份，回写会让对方窗再弹横幅（乒乓）。`S.rev` 对齐远端值。
+  - **保持** = 记住该 rev（`SYNC_LAST.ignored`），同一改动不再提示；对方**再改一次**（更高 rev）重新提示。点 X 关闭等同保持。
+- 过期防护：`rev ≤ S.rev`（本窗更新）或已提示 / 已保持的 rev 直接忽略。
+- `__glass.sync` 钩子：`pending / lastRemoteRev / lastPost / note / adopt / keep`（测试与宿主驱动）。
+
+**为什么这么定（D19）**
+- **横幅提示而非自动覆盖**（M5-PLAN D2 / 基线 G2/G3「提示刷新或合并」）：自动覆盖会丢掉本窗口未落盘的操作；外观是单值状态，字段级合并没有意义。
+- **采用不回写**：A 改 → B 提示；若 B 采用时再 saveState，A 会立刻收到「B 更新了」——两个窗口互相弹横幅。采用只是「读回同一份存储」，天然落盘。
+- **rev 对账兜底**：file:// 下 localStorage 跨导航读不回、BroadcastChannel 行为依浏览器而定；focus 对账在「存储可写」的场景始终可用（smoke 已验证 file:// 路径）。真实双标签 e2e 依赖浏览器多 target，留手动验证；smoke 用「先写 localStorage 再派发 storage 事件」的真实序列覆盖处理逻辑。
+
+**验收**：`npm run check` 全绿 —— verify **5,279** ✓、smoke 150 → **160** ✓（+10：rev/savedAt 落盘与广播、storage 事件 → 横幅且不自动覆盖、采用后状态与 rev 对齐且不回写、保持后同 rev 静默 / 更高 rev 再提示、过期 rev 忽略、focus 对账兜底 + 采用、横幅不随视图切换丢失、file:// 对账）。
+
+---
+
 ## 2026-12-26 · M5a：测试分层（R16 / Q31）——期望值推导层
 
 **做了什么**

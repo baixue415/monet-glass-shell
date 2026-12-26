@@ -572,6 +572,12 @@ function eq(actual, expected, name) {
     await sleep(400);
     const uG = await cdp.eval(`(() => { return { proto: location.protocol, view: __glass.state.view, search: location.search }; })()`);
     ok(uG.proto === 'file:' && uG.view === EXP.navId, 'M4c：file:// 下 ?view= 仍直达，且不 pushState', JSON.stringify(uG));
+    // M5b：file:// 下 focus 对账兜底（localStorage 可写场景；跨导航读不回不影响本会话内对账）
+    await cdp.eval(`(() => { const raw = localStorage.getItem('mgs.state.v2'); let d = raw ? JSON.parse(raw) : { v: 2, params: {}, slots: {}, mode: null, seedMode: null, manualSeed: 0, wall: 'sunset', view: '概览', order: ['user', 'app', 'base'], enabled: { app: true, base: true }, auto: true }; d.rev = (d.rev || 0) + 9; d.savedAt = Date.now(); d.params = Object.assign({}, d.params, { alpha: 0.44 }); localStorage.setItem('mgs.state.v2', JSON.stringify(d)); })()`);
+    await cdp.eval(`window.dispatchEvent(new Event('focus'))`);
+    await sleep(250);
+    const fSync = await cdp.eval(`(() => ({ shown: !document.getElementById('syncBanner').hidden, alpha: __glass.state.params.alpha }))()`);
+    ok(fSync.shown === true && fSync.alpha === 0.78, 'M5b：file:// 下 focus 对账仍能发现落后且不自动覆盖', JSON.stringify(fSync));
     await go(`${origin}/shell.html`);
 
     /* ---------- M4e：外观撤销栈 ---------- */
@@ -697,6 +703,76 @@ function eq(actual, expected, name) {
     const cG = await cdp.eval(`(() => { const p = document.getElementById('cmdPalette'); const before = __glass.state.params.alpha; p.querySelector('.cmdi.none')?.click(); return { none: !!p.querySelector('.cmdi.none'), alpha: __glass.state.params.alpha, before }; })()`);
     ok(cG.none === true && cG.alpha === cG.before, 'M4f：无匹配命令显示占位且 Enter/点击无副作用（Q37 命令框部分）', JSON.stringify(cG));
     await fresh();
+
+    /* ---------- M5b：跨标签同步（R10/Q41：横幅提示，不自动覆盖） ---------- */
+    console.log('\n[14e] M5b 跨标签同步');
+    await fresh();
+    // A. 本窗写入带 rev/savedAt，且经 BroadcastChannel 广播
+    await cdp.eval(`__glass.setUser('params', 'alpha', 0.5)`);
+    await sleep(200);
+    const sA = await cdp.eval(`(() => { const raw = JSON.parse(localStorage.getItem('mgs.state.v2')); return { rev: raw.rev, at: typeof raw.savedAt === 'number', mine: __glass.state.rev, bc: 'BroadcastChannel' in window, post: __glass.sync.lastPost() }; })()`);
+    ok(sA.rev === 1 && sA.at === true && sA.mine === 1 && sA.post && sA.post.rev === 1, 'M5b：本窗改动 rev 自增 + savedAt 落盘 + 广播', JSON.stringify(sA));
+    ok(sA.bc === true, 'M5b：BroadcastChannel 可用（双通道之一）');
+    // B. 模拟另一窗口写入（storage 事件）→ 横幅提示，本窗状态不被自动覆盖
+    const rawB = JSON.parse(await cdp.eval(`localStorage.getItem('mgs.state.v2')`));
+    rawB.rev = 5; rawB.savedAt = Date.now(); rawB.params.alpha = 0.42;
+    const rawBStr = JSON.stringify(JSON.stringify(rawB));
+    await cdp.eval(`localStorage.setItem('mgs.state.v2', ${rawBStr}); window.dispatchEvent(new StorageEvent('storage', { key: 'mgs.state.v2', newValue: ${rawBStr} }))`);
+    await sleep(250);
+    const sB = await cdp.eval(`(() => { const b = document.getElementById('syncBanner'); const al = b.querySelector('.m-alert'); return { shown: !b.hidden, layout: al.dataset.layout, role: al.getAttribute('role'), title: al.querySelector('.m-alert__title').textContent, alpha: __glass.state.params.alpha }; })()`);
+    ok(sB.shown === true && sB.layout === 'banner' && sB.role === 'status' && sB.title.includes('另一窗口已更新外观') && sB.alpha === 0.5, 'M5b：另一窗口写入 → 横幅提示（Kit banner/status），本窗状态不被自动覆盖', JSON.stringify(sB));
+    // C. 采用最新：状态对齐、rev 对齐、横幅收起、不再回写广播（避免两窗互弹）
+    await cdp.eval(`document.querySelector('#syncBanner [data-sync-apply]').click()`);
+    await sleep(300);
+    const sC = await cdp.eval(`(() => { const raw = JSON.parse(localStorage.getItem('mgs.state.v2')); const t = document.querySelector('.m-toast'); return { alpha: __glass.state.params.alpha, rev: __glass.state.rev, lsRev: raw.rev, hidden: document.getElementById('syncBanner').hidden, toast: t && t.dataset.tone, title: t && t.querySelector('.m-toast__title')?.textContent }; })()`);
+    ok(sC.alpha === 0.42 && sC.rev === 5 && sC.lsRev === 5 && sC.hidden === true && sC.toast === 'success' && (sC.title || '').includes('已采用另一窗口的外观'), 'M5b：采用最新 → 状态与 rev 对齐 + success toast，不回写不广播', JSON.stringify(sC));
+    // D. 保持当前：同一 rev 不再提示；对方再改重新提示
+    await cdp.eval(`__glass.setUser('params', 'alpha', 0.6)`);
+    await sleep(150);
+    const rawD = JSON.parse(JSON.stringify(rawB)); rawD.rev = 7; rawD.savedAt = Date.now();
+    const rawDStr = JSON.stringify(JSON.stringify(rawD));
+    await cdp.eval(`localStorage.setItem('mgs.state.v2', ${rawDStr}); window.dispatchEvent(new StorageEvent('storage', { key: 'mgs.state.v2', newValue: ${rawDStr} }))`);
+    await sleep(200);
+    await cdp.eval(`document.querySelector('#syncBanner [data-sync-keep]').click()`);
+    await sleep(200);
+    await cdp.eval(`localStorage.setItem('mgs.state.v2', ${rawDStr}); window.dispatchEvent(new StorageEvent('storage', { key: 'mgs.state.v2', newValue: ${rawDStr} }))`);
+    await sleep(200);
+    const sD1 = await cdp.eval(`document.getElementById('syncBanner').hidden`);
+    const rawD2 = JSON.parse(JSON.stringify(rawD)); rawD2.rev = 8; rawD2.savedAt = Date.now();
+    await cdp.eval(`localStorage.setItem('mgs.state.v2', ${JSON.stringify(JSON.stringify(rawD2))}); window.dispatchEvent(new StorageEvent('storage', { key: 'mgs.state.v2', newValue: ${JSON.stringify(JSON.stringify(rawD2))} }))`);
+    await sleep(200);
+    const sD = await cdp.eval(`(() => ({ shown: !document.getElementById('syncBanner').hidden, alpha: __glass.state.params.alpha }))()`);
+    ok(sD1 === true && sD.shown === true && sD.alpha === 0.6, 'M5b：保持当前后同一改动不再提示；对方再改重新提示', JSON.stringify({ keptSilent: sD1, again: sD }));
+    // E. 过期 rev（低于本窗）忽略
+    const rawE = JSON.parse(JSON.stringify(rawD2)); rawE.rev = 3; rawE.savedAt = Date.now();
+    await cdp.eval(`document.querySelector('#syncBanner [data-sync-keep]').click()`);
+    await sleep(150);
+    await cdp.eval(`localStorage.setItem('mgs.state.v2', ${JSON.stringify(JSON.stringify(rawE))}); window.dispatchEvent(new StorageEvent('storage', { key: 'mgs.state.v2', newValue: ${JSON.stringify(JSON.stringify(rawE))} }))`);
+    await sleep(150);
+    const sE = await cdp.eval(`document.getElementById('syncBanner').hidden`);
+    ok(sE === true, 'M5b：过期 rev 忽略不提示');
+    // F. focus 对账兜底（不经 storage/BC 事件也能发现落后）
+    const rawF = JSON.parse(JSON.stringify(rawE)); rawF.rev = 20; rawF.savedAt = Date.now(); rawF.params.alpha = 0.3;
+    await cdp.eval(`localStorage.setItem('mgs.state.v2', ${JSON.stringify(JSON.stringify(rawF))}); window.dispatchEvent(new Event('focus'))`);
+    await sleep(250);
+    const sF = await cdp.eval(`(() => ({ shown: !document.getElementById('syncBanner').hidden, alpha: __glass.state.params.alpha }))()`);
+    ok(sF.shown === true && sF.alpha === 0.6, 'M5b：focus 对账兜底（通道不可用时仍能发现落后）', JSON.stringify(sF));
+    await cdp.eval(`document.querySelector('#syncBanner [data-sync-apply]').click()`);
+    await sleep(250);
+    const sF2 = await cdp.eval(`__glass.state.params.alpha`);
+    ok(sF2 === 0.3, 'M5b：focus 兜底提示同样可采用');
+    // G. 横幅固定于内容区顶部，不随视图切换丢失
+    await cdp.eval(`document.querySelector('.rail-item[data-view="${EXP.navId}"]').click()`);
+    await sleep(300);
+    const rawG = JSON.parse(JSON.stringify(rawF)); rawG.rev = 30; rawG.savedAt = Date.now();
+    await cdp.eval(`localStorage.setItem('mgs.state.v2', ${JSON.stringify(JSON.stringify(rawG))}); window.dispatchEvent(new StorageEvent('storage', { key: 'mgs.state.v2', newValue: ${JSON.stringify(JSON.stringify(rawG))} }))`);
+    await sleep(200);
+    await cdp.eval(`document.querySelector('.tab[data-view="${EXP.overviewId}"]').click()`);
+    await sleep(300);
+    const sG = await cdp.eval(`!document.getElementById('syncBanner').hidden`);
+    ok(sG === true, 'M5b：横幅不随视图切换丢失（切视图的落盘也不回弹横幅）');
+    await cdp.eval(`document.querySelector('#syncBanner [data-sync-keep]').click()`);
+    await sleep(150);
 
     // ================= 13. 全程异常汇总 =================
     console.log('\n[13] 运行期异常');

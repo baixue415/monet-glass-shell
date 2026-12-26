@@ -69,6 +69,8 @@ const S = {
   view: '概览',
   page: '外观',
   manualSeed: 0,
+  rev: 0,          // M5b：存档版本号，跨标签据此判断谁更新
+  savedAt: null,   // M5b：最近一次写入时间戳（横幅显示 HH:mm）
   candidates: [],
   lastQ: null,
   mode: 'dark',
@@ -311,6 +313,9 @@ function sanitizeState(d) {
   if (typeof d.auto === 'boolean') out.auto = d.auto;
   out.wall = sanitizeWall(d.wall);
   if (typeof d.view === 'string' && d.view && viewFor(d.view).id) out.view = d.view;
+  // M5b：跨标签同步的版本号与时间戳（旧档没有 → rev 0；非法值丢弃）
+  out.rev = Number.isFinite(+d.rev) ? Math.max(0, Math.floor(+d.rev)) : 0;
+  if (Number.isFinite(+d.savedAt)) out.savedAt = +d.savedAt;
   return out;
 }
 
@@ -372,10 +377,16 @@ function saveState() {
       wall: S.img ? null : S.wall,
       view: S.view || '概览'
     };
+    // M5b：每次写入自增版本号——跨标签按 rev 判断谁更新；savedAt 供横幅显示 HH:mm
+    S.rev = (S.rev || 0) + 1;
+    data.rev = S.rev;
+    data.savedAt = Date.now();
+    S.savedAt = data.savedAt;
     if (shouldUseHash()) {
       stateToHash(data);   // 文件协议或存储不可用：写进 URL，刷新不丢
     } else {
       localStorage.setItem(LS_KEY, JSON.stringify(data));
+      syncBroadcast(data.rev, data.savedAt);   // 通知其它窗口
     }
   } catch (e) {
     try { stateToHash({ v: SCHEMA_V, params: LAYERS.user.params || {}, slots: {}, mode: null, seedMode: null, manualSeed: 0, wall: S.wall, view: S.view }); } catch (e2) {}
@@ -396,22 +407,132 @@ function loadState() {
     }
     const st = sanitizeState(d);        // 白名单净化；整包非法 → null → 回默认（Q26/Q27）
     if (!st) return;
-    LAYERS.user.params = st.params;
-    LAYERS.user.slots = st.slots;
-    if (st.mode) LAYERS.user.mode = st.mode;
-    if (st.seedMode) LAYERS.user.seedMode = st.seedMode;
-    if (st.manualSeed) LAYERS.user.manualSeed = st.manualSeed;
-    if (st.custom) st.custom.forEach(pk => { LAYERS[pk.id] = Object.assign({}, pk); });
-    if (st.order) {
-      const valid = st.order.filter(id => LAYERS[id]);
-      LAYER_ORDER.forEach(id => { if (valid.indexOf(id) < 0) valid.push(id); });
-      LAYER_ORDER = valid.filter((id, i) => valid.indexOf(id) === i);   // 去重（Q25 的重复行子问题）
-    }
-    if (st.enabled && st.enabled.app === false) LAYERS.app.enabled = false;
-    if (typeof st.auto === 'boolean') S.auto = st.auto;
-    if (st.wall) S.wall = st.wall;
-    if (st.view) S.view = st.view;
+    applySanitizedState(st);
   } catch (e) { /* ignore */ }
+}
+
+// M4d 抽出：净化后的状态对象 → 运行时（loadState 与 M5b 的 adoptRemoteState 共用一套字段语义）
+function applySanitizedState(st) {
+  LAYERS.user.params = st.params;
+  LAYERS.user.slots = st.slots;
+  if (st.mode) LAYERS.user.mode = st.mode;
+  if (st.seedMode) LAYERS.user.seedMode = st.seedMode;
+  if (st.manualSeed) LAYERS.user.manualSeed = st.manualSeed;
+  if (st.custom) st.custom.forEach(pk => { LAYERS[pk.id] = Object.assign({}, pk); });
+  if (st.order) {
+    const valid = st.order.filter(id => LAYERS[id]);
+    LAYER_ORDER.forEach(id => { if (valid.indexOf(id) < 0) valid.push(id); });
+    LAYER_ORDER = valid.filter((id, i) => valid.indexOf(id) === i);   // 去重（Q25 的重复行子问题）
+  }
+  if (st.enabled && st.enabled.app === false) LAYERS.app.enabled = false;
+  if (typeof st.auto === 'boolean') S.auto = st.auto;
+  if (st.wall) S.wall = st.wall;
+  if (st.view) S.view = st.view;
+  if (st.rev) S.rev = st.rev;          // M5b：以存档里的版本号为准
+  if (st.savedAt) S.savedAt = st.savedAt;
+}
+
+/* ---------------- M5b：跨标签同步（R10 / Q41） ----------------
+   通道：BroadcastChannel('mgs.sync') + storage 事件（双通道，互为冗余）+ focus/可见性时按 rev 对账兜底。
+   策略：收到他人变更只出横幅提示（另一窗口已更新外观 · 采用最新 / 保持当前），不自动覆盖、
+   不做字段级合并——外观是单值状态，合并没有意义（M5-PLAN D2）。
+   file:// 下 localStorage 跨导航读不回来、BroadcastChannel 行为依浏览器而定：focus 对账保证
+   「存储可写」的场景始终能发现落后；存储不可用时三条路都静默（横幅本来就是提示性质）。 */
+let syncBC = null;
+try { syncBC = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('mgs.sync') : null; } catch (e) { syncBC = null; }
+const SYNC_LAST = { rev: -1, ignored: -1, post: null };
+let syncBannerEl = null;
+
+function fmtClock(ts) {
+  const d = new Date(ts);
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+function syncBroadcast(rev, at) {
+  SYNC_LAST.post = { rev, at };
+  try { if (syncBC) syncBC.postMessage({ type: 'mgs-state', rev, at }); } catch (e) { /* 通道坏掉不影响本窗 */ }
+}
+
+function syncBannerEl_() {
+  if (!syncBannerEl) syncBannerEl = document.getElementById('syncBanner');
+  return syncBannerEl;
+}
+
+function showSyncBanner(rev, at) {
+  const el = syncBannerEl_();
+  if (!el) return;
+  const title = el.querySelector('.m-alert__title');
+  if (title) title.textContent = '另一窗口已更新外观（' + fmtClock(at || Date.now()) + '）';
+  el.hidden = false;
+  el.__pendingRev = rev;
+}
+
+function hideSyncBanner() {
+  const el = syncBannerEl_();
+  if (el) el.hidden = true;
+}
+
+function noteRemoteState(rev, at) {
+  rev = Math.floor(+rev || 0);
+  if (!(rev > S.rev) || rev <= SYNC_LAST.ignored || rev === SYNC_LAST.rev) return;   // 过期 / 已保持 / 已提示
+  SYNC_LAST.rev = rev;
+  showSyncBanner(rev, at);
+}
+
+function readStoredStateRaw() {
+  if (!storageOK()) return null;
+  try { return JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { return null; }
+}
+
+// 采用最新：从 localStorage 读回并净化应用。不落盘（存储里已是同一份）、不再广播——
+// 否则 A 窗会立刻收到「B 更新了」的横幅，两窗互弹（避免乒乓）。
+function adoptRemoteState(rev) {
+  const st = sanitizeState(readStoredStateRaw());
+  if (!st) return false;
+  applySanitizedState(st);
+  S.rev = Math.max(st.rev || 0, Math.floor(+rev || 0));
+  syncAll();                           // 重建运行时快照（S.params/slots）并重求解
+  hideSyncBanner();
+  toast({
+    title: '已采用另一窗口的外观' + (S.savedAt ? '（' + fmtClock(S.savedAt) + '）' : ''),
+    description: 'Ctrl+Z 可回到本窗口之前的调整。',
+    tone: 'success'
+  });
+  return true;
+}
+
+// 保持当前：忽略这个 rev（对方再改一次会重新提示）
+function keepRemoteState() {
+  const el = syncBannerEl_();
+  if (el && el.__pendingRev) SYNC_LAST.ignored = el.__pendingRev;
+  hideSyncBanner();
+  toast({ title: '已保持当前外观', description: '另一窗口下次改动会再次提示。', tone: 'info' });
+}
+
+// 监听与横幅按钮绑定（DOM 就绪后由 boot 调用）
+function bindSync() {
+  if (syncBC) {
+    syncBC.onmessage = ev => {
+      const d = ev.data || {};
+      if (d.type === 'mgs-state') noteRemoteState(d.rev, d.at);
+    };
+  }
+  window.addEventListener('storage', ev => {
+    if (ev.key !== LS_KEY || !ev.newValue) return;
+    try { const d = JSON.parse(ev.newValue); noteRemoteState(d.rev, d.savedAt); } catch (e) { /* 别人的数据坏了自己扛 */ }
+  });
+  // focus / 回到本标签时对账兜底：BC 与 storage 都没收到（或 file://）也能发现落后
+  const check = () => { const d = readStoredStateRaw(); if (d) noteRemoteState(d.rev, d.savedAt); };
+  window.addEventListener('focus', check);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  const el = syncBannerEl_();
+  if (el) {
+    el.addEventListener('click', ev => {
+      if (ev.target.closest('[data-sync-apply]')) { ev.preventDefault(); adoptRemoteState(el.__pendingRev); }
+      else if (ev.target.closest('[data-sync-keep]')) { ev.preventDefault(); keepRemoteState(); }
+    });
+    el.addEventListener('m-dismiss', () => keepRemoteState());   // 点 X 关闭 = 保持当前
+  }
 }
 
 function extractSeed() {
@@ -1812,6 +1933,7 @@ function boot() {
   S.booted = true;                   // 之后 renderView 的视图切换才进历史（M4c；首屏渲染不推历史）
   bindPacks();
   bindUI();
+  bindSync();                        // M5b：storage/BC/focus 监听与横幅按钮（DOM 已就绪）
 
   syncSnapshot();                    // ② 再解析成运行时快照（含 seedMode/manualSeed），取色前必须就位
   drawWallpaper();
@@ -1861,12 +1983,22 @@ window.__glass = {
     intent: k => intentUndo(k),
     depth: () => ({ u: undoStack.length, r: redoStack.length, cap: UNDO_LIMIT }),
   },
+  // M5b：跨标签同步（测试/宿主钩子）
+  sync: {
+    pending: () => { const el = document.getElementById('syncBanner'); return !!el && !el.hidden; },
+    lastRemoteRev: () => SYNC_LAST.rev,
+    lastPost: () => SYNC_LAST.post,
+    note: noteRemoteState,          // 直接走一遍「收到远端变更」的处理（测试模拟 BC 消息）
+    adopt: () => adoptRemoteState(),
+    keep: keepRemoteState,
+  },
   get data() { return JSON.parse(JSON.stringify(DATA)); },
   get state() {
     return {
       seed: S.seed, hct: S.hct, pal: S.pal, results: S.results,
       params: S.params, slots: S.slots, view: S.view, auto: S.auto,
-      mode: S.mode, seedMode: S.seedMode, manualSeed: S.manualSeed, wall: S.wall
+      mode: S.mode, seedMode: S.seedMode, manualSeed: S.manualSeed, wall: S.wall,
+      rev: S.rev, savedAt: S.savedAt
     };
   }
 };

@@ -616,3 +616,8 @@ body.light .pack.on .dot{background:var(--primary)}
 .cmdi .ic svg{width:100%;height:100%}
 .cmdi:hover,.cmdi.sel{background:color-mix(in srgb, var(--fg) 7%, transparent)}
 .cmdi.none{color:var(--fg3);cursor:default}
+
+/* ---------- M5b：跨标签同步横幅（固定在内容区顶部，不随视图重渲染） ---------- */
+#syncBanner{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:40;width:min(92vw,560px)}
+#syncBanner[hidden]{display:none!important}
+#syncBanner .m-alert{box-shadow:var(--shadow)}

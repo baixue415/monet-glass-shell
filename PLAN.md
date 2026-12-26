@@ -93,5 +93,5 @@
 | ID | 任务 | 验收标准（可检验） | 状态 | 证据 |
 |----|------|------------------|------|------|
 | T17 | M5a 测试分层（R16）：`test/expect.js` 推导层 + smoke 期望值改推导 + 换演示数据用例 | `npm run check` 全绿：verify 5,279 ✓、smoke 146 → **150**；**换数据实验**：替换 demo-data.js（宿主壳/7卡）+ 重建 → 150 全绿、一行测试不改；Q31 answered | done | CHANGELOG「2026-12-26 · M5a」；DECISIONS D18；ISSUES Q31 |
-| T18 | M5b 跨标签同步（R10）：rev/savedAt + BroadcastChannel/storage 双通道 + focus 对账 + 恢复横幅 | 双标签：A 改 → B 横幅；采用后一致且落盘；保持后不被覆盖；Q41 answered | pending | — |
+| T18 | M5b 跨标签同步（R10）：rev/savedAt + BroadcastChannel/storage 双通道 + focus 对账 + 恢复横幅 | `npm run check` 全绿：verify 5,279 ✓、smoke 150 → **160**（+10：落盘广播 / 横幅不覆盖 / 采用对齐不回写 / 保持静默与再提示 / 过期忽略 / focus 兜底 / 横幅不随视图丢 / file:// 对账）；Q41 answered | done | CHANGELOG「2026-12-26 · M5b」；DECISIONS D19；ISSUES Q41 |
 | T19 | M5c 导入预检 / 导出下载 / 快捷键帮助（R11）：Kit 差异表 + intentUndo('import') + a[download] + `?` 帮助 | 导入先见差异再应用且可撤销；导出产出可再导入文件；Q26/Q36 残留收口；收口升 0.2.0 | pending | — |
