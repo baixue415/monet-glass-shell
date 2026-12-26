@@ -1380,8 +1380,67 @@ function resolveMode() {
 // 实测同一张图在 64/128/240 三档会分别选出紫灰、粉白、深蓝紫。
 const SEED_SAMPLE_W = 160, SEED_SAMPLE_H = 90, SEED_COLORS = 128;
 
-/* ---------------- 本地持久化 ---------------- */
-const LS_KEY = 'mgs.state.v1';
+/* ---------------- 输入净化（M4d：URL 参数 / 存档 / 导入包共用一份白名单校验，Q26–Q28） ---------------- */
+const USER_MODES = ['dark', 'light', 'system'];
+const SLOT_KEYS = ['nav', 'card', 'cmd', 'list', 'rail'];
+
+const sanitizeMode = v => (USER_MODES.includes(v) ? v : null);
+const sanitizeSeedMode = v => (v === 'ring' || v === 'manual' ? v : null);
+const sanitizeWall = v => (typeof v === 'string' && WALLS[v]) ? v : null;
+const sanitizeManualSeed = v => {
+  const n = parseSeed(v);
+  return n > 0 ? n >>> 0 : 0;
+};
+// 槽偏移：只认五个已知槽，量程钳制到滑杆的 ±40%（Q26：rail:9 会让滑杆与实际 900% 失配）
+const sanitizeSlots = s => {
+  const out = {};
+  SLOT_KEYS.forEach(k => {
+    const v = Number(s ? s[k] : NaN);
+    if (isFinite(v)) out[k] = clamp(v, -0.4, 0.4);
+  });
+  return out;
+};
+
+// 包定义白名单：未知字段丢弃、数值钳制、枚举校验、版本截断（导入与存档共用）
+function sanitizePackDef(pk) {
+  if (!pk || typeof pk !== 'object') return null;
+  const id = (typeof pk.id === 'string' && /^[a-z0-9_-]{1,32}$/i.test(pk.id)) ? pk.id : null;
+  if (!id) return null;
+  const out = {
+    id,
+    name: (typeof pk.name === 'string' && pk.name) ? pk.name.slice(0, 40) : id,
+    version: (typeof pk.version === 'string' && pk.version) ? pk.version.slice(0, 16) : 'v?',
+    builtin: false,
+    enabled: pk.enabled !== false,
+  };
+  const m = sanitizeMode(pk.mode); if (m) out.mode = m;
+  const sm = sanitizeSeedMode(pk.seedMode); if (sm) out.seedMode = sm;
+  const ms = sanitizeManualSeed(pk.manualSeed); if (ms) out.manualSeed = ms;
+  const p = normalizeParams(pk.params); if (Object.keys(p).length) out.params = p;
+  const sl = sanitizeSlots(pk.slots); if (Object.keys(sl).length) out.slots = sl;
+  return out;
+}
+
+// 存档 / URL hash 状态白名单（v1 与 v2 同构，逐字段净化；整包非法时返回 null → 回默认）
+function sanitizeState(d) {
+  if (!d || typeof d !== 'object') return null;
+  const out = { params: normalizeParams(d.params), slots: sanitizeSlots(d.slots) };
+  out.mode = sanitizeMode(d.mode);
+  out.seedMode = sanitizeSeedMode(d.seedMode);
+  out.manualSeed = sanitizeManualSeed(d.manualSeed);
+  if (Array.isArray(d.custom)) out.custom = d.custom.map(sanitizePackDef).filter(Boolean);
+  if (Array.isArray(d.order)) out.order = d.order.filter(x => typeof x === 'string' && x).slice(0, 16);
+  if (d.enabled && typeof d.enabled === 'object' && typeof d.enabled.app === 'boolean') out.enabled = { app: d.enabled.app };
+  if (typeof d.auto === 'boolean') out.auto = d.auto;
+  out.wall = sanitizeWall(d.wall);
+  if (typeof d.view === 'string' && d.view && viewFor(d.view).id) out.view = d.view;
+  return out;
+}
+
+/* ---------------- 本地持久化（M4d：schema v2 + v1 迁移） ---------------- */
+const SCHEMA_V = 2;
+const LS_KEY = 'mgs.state.v2';        // 写入只走 v2
+const LS_KEY_V1 = 'mgs.state.v1';     // v1 旧档：只在读取时迁移，不删除（可回滚）
 
 // localStorage 在 file:// 或某些隐私设置下可能被拦；探测一次并缓存结果
 let STORE_OK = null;
@@ -1423,7 +1482,7 @@ function saveState() {
   try {
     const u = LAYERS.user;
     const data = {
-      v: 1,
+      v: SCHEMA_V,
       params: u.params || {},
       slots: u.slots || {},
       mode: u.mode || null,
@@ -1442,39 +1501,39 @@ function saveState() {
       localStorage.setItem(LS_KEY, JSON.stringify(data));
     }
   } catch (e) {
-    try { stateToHash({ v: 1, params: LAYERS.user.params || {}, slots: {}, mode: null, seedMode: null, manualSeed: 0, wall: S.wall, view: S.view }); } catch (e2) {}
+    try { stateToHash({ v: SCHEMA_V, params: LAYERS.user.params || {}, slots: {}, mode: null, seedMode: null, manualSeed: 0, wall: S.wall, view: S.view }); } catch (e2) {}
   }
 }
 
 function loadState() {
   try {
-    let d = stateFromHash();          // URL 里带着状态时优先（分享链接/降级模式）
+    // 读取顺序：URL hash（分享/降级模式优先）→ v2 存档 → v1 旧档（迁移）
+    let d = stateFromHash();
     if (!d) {
       const raw = storageOK() ? localStorage.getItem(LS_KEY) : null;
-      if (!raw) return;
-      d = JSON.parse(raw);
+      if (raw) { try { d = JSON.parse(raw); } catch (e) { d = null; } }
     }
-    if (!d || d.v !== 1) return;
-    if (d.params && typeof d.params === 'object') LAYERS.user.params = d.params;
-    if (d.slots && typeof d.slots === 'object') LAYERS.user.slots = d.slots;
-    if (d.mode) LAYERS.user.mode = d.mode;
-    if (d.seedMode) LAYERS.user.seedMode = d.seedMode;
-    if (d.manualSeed) LAYERS.user.manualSeed = d.manualSeed;
-    if (Array.isArray(d.custom)) {
-      d.custom.forEach(pk => {
-        if (!pk || !pk.id) return;
-        LAYERS[pk.id] = Object.assign({}, pk, { builtin: false });
-      });
+    if (!d && storageOK()) {
+      const raw = localStorage.getItem(LS_KEY_V1);
+      if (raw) { try { d = JSON.parse(raw); } catch (e) { d = null; } }
     }
-    if (Array.isArray(d.order)) {
-      const valid = d.order.filter(id => LAYERS[id]);
+    const st = sanitizeState(d);        // 白名单净化；整包非法 → null → 回默认（Q26/Q27）
+    if (!st) return;
+    LAYERS.user.params = st.params;
+    LAYERS.user.slots = st.slots;
+    if (st.mode) LAYERS.user.mode = st.mode;
+    if (st.seedMode) LAYERS.user.seedMode = st.seedMode;
+    if (st.manualSeed) LAYERS.user.manualSeed = st.manualSeed;
+    if (st.custom) st.custom.forEach(pk => { LAYERS[pk.id] = Object.assign({}, pk); });
+    if (st.order) {
+      const valid = st.order.filter(id => LAYERS[id]);
       LAYER_ORDER.forEach(id => { if (valid.indexOf(id) < 0) valid.push(id); });
-      LAYER_ORDER = valid;
+      LAYER_ORDER = valid.filter((id, i) => valid.indexOf(id) === i);   // 去重（Q25 的重复行子问题）
     }
-    if (d.enabled && d.enabled.app === false) LAYERS.app.enabled = false;
-    if (typeof d.auto === 'boolean') S.auto = d.auto;
-    if (d.wall) S.wall = d.wall;
-    if (d.view) S.view = d.view;
+    if (st.enabled && st.enabled.app === false) LAYERS.app.enabled = false;
+    if (typeof st.auto === 'boolean') S.auto = st.auto;
+    if (st.wall) S.wall = st.wall;
+    if (st.view) S.view = st.view;
   } catch (e) { /* ignore */ }
 }
 
@@ -2160,18 +2219,42 @@ const ICONS = {
 let DATA = normalizeData(window.MGS_DATA || {});
 
 function normalizeData(d) {
+  /* M4d（Q28）：逐项校验、纯构建（不改传入对象）——非法 nav/视图/最近打开逐条过滤，
+     任何非法输入都不会抛错，setData 也因此可以原子替换整份数据。 */
   d = (d && typeof d === 'object') ? d : {};
-  const nav = d.nav || {};
+  const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+  const navItem = it => {
+    if (!it || typeof it !== 'object' || typeof it.id !== 'string' || !it.id.trim()) return null;
+    const id = it.id.trim();
+    return { id, label: str(it.label || it.title || id, 24), title: str(it.title || it.label || id, 40), icon: (typeof it.icon === 'string' && it.icon) ? it.icon : 'grid' };
+  };
+  const views = {};
+  if (d.views && typeof d.views === 'object') {
+    Object.keys(d.views).forEach(id => {
+      const v = d.views[id];
+      if (!v || typeof v !== 'object') return;
+      views[id] = {
+        greet: str(v.greet, 40),
+        meta: str(v.meta, 60),
+        mods: Array.isArray(v.mods) ? v.mods.filter(m => Array.isArray(m) && m.length >= 1 && typeof m[0] === 'string').slice(0, 24) : [],
+      };
+    });
+  }
+  const railSrc = (d.nav && Array.isArray(d.nav.rail)) ? d.nav.rail : [];
+  const tabSrc = (d.nav && Array.isArray(d.nav.tabs)) ? d.nav.tabs : [];
+  const nav = {
+    rail: railSrc.map(navItem).filter(Boolean).filter(it => views[it.id]),
+    tabs: tabSrc.map(navItem).filter(Boolean).filter(it => views[it.id]),
+  };
+  const recent = (Array.isArray(d.recent) ? d.recent : [])
+    .filter(r => r && typeof r === 'object' && typeof r.title === 'string' && r.title && (!r.view || views[r.view]))
+    .slice(0, 12)
+    .map(r => ({ title: str(r.title, 60), time: str(r.time, 40), view: r.view || null }));
   return {
-    product: d.product || 'Monet Glass',
-    user: d.user || {},
-    cmdPlaceholder: d.cmdPlaceholder || '搜索',
-    nav: {
-      rail: Array.isArray(nav.rail) ? nav.rail : [],
-      tabs: Array.isArray(nav.tabs) ? nav.tabs : []
-    },
-    views: (d.views && typeof d.views === 'object') ? d.views : {},
-    recent: Array.isArray(d.recent) ? d.recent : []
+    product: str(d.product, 40) || 'Monet Glass',
+    user: (d.user && typeof d.user === 'object') ? d.user : {},
+    cmdPlaceholder: str(d.cmdPlaceholder, 24) || '搜索',
+    nav, views, recent,
   };
 }
 
@@ -2277,12 +2360,19 @@ function buildModules() {
 }
 
 // 运行时整体替换数据层：重渲染导航/视图/最近打开后重算玻璃
+// M4d（Q28）：normalizeData 纯构建、逐项校验——构建失败时保留原数据（原子替换，不半更新）
 function setData(d) {
-  DATA = normalizeData(d);
+  let next;
+  try { next = normalizeData(d); } catch (e) {
+    console.warn('setData：数据不合法，已保留原数据。', e);
+    return false;
+  }
+  DATA = next;
   renderNav();
   renderView(viewIdFor(S.view) || firstViewId() || '概览');
   apply();
   saveState();
+  return true;
 }
 
 const SLOT_ROWS = [
@@ -2362,25 +2452,20 @@ const PARAM_LIMITS = { alpha: [0, 1], blur: [0, 100], radius: [0, 2], shadow: [0
 function normalizeParams(p) {
   const out = {};
   Object.keys(p || {}).forEach(k => {
+    if (!PARAM_LIMITS[k]) return;   // 未知参数直接丢弃（M4d / Q26：不再写入 user）
     const raw = p[k];
     let v = (raw && typeof raw === 'object' && 'value' in raw) ? raw.value : raw;
     if (typeof v !== 'number' && typeof v !== 'string') return;
     v = Number(v);
     if (!isFinite(v)) return;
     if (PARAM_LIMITS[k]) v = clamp(v, PARAM_LIMITS[k][0], PARAM_LIMITS[k][1]);
+    if (k === 'shadow') v = Math.round(v);   // 阴影只有 0/1/2 三个离散档（Q26：1.5 会打出无阴影+空标签）
     out[k] = v;
   });
   return out;
 }
 
-function normalizeSlots(s) {
-  const out = {};
-  Object.keys(s || {}).forEach(k => {
-    const v = Number(s[k]);
-    if (isFinite(v)) out[k] = v;
-  });
-  return out;
-}
+// normalizeSlots 已并入 sanitizeSlots（M4d：白名单槽键 + ±40% 钳制），原实现删除
 
 // 种子在包里存成 '#rrggbb'（也兼容 ARGB 数字 / '#aarrggbb'）
 function parseSeed(v) {
@@ -2404,17 +2489,13 @@ function importPack(file) {
       return;
     }
     const id = 'imp' + Date.now();
-    LAYERS[id] = {
-      name: d.name || '导入的包',
-      version: d.version || 'v?',
-      builtin: false,
-      enabled: true,
-      mode: d.mode || null,
-      seedMode: d.seedMode || null,
-      manualSeed: d.seedMode === 'manual' ? parseSeed(d.manualSeed) : 0,
-      params: normalizeParams(d.params),
-      slots: normalizeSlots(d.slots)
-    };
+    /* M4d：包定义统一走 sanitizePackDef（mode/seedMode 白名单、slots 钳制 ±40%、
+       未知参数/槽丢弃、manualSeed 经 parseSeed、version 截断——Q26） */
+    const pk = sanitizePackDef(Object.assign({}, d, { id }));
+    if (!pk) { alert('这个包缺少可用的包 id，已拒绝导入。'); return; }
+    pk.builtin = false;
+    pk.enabled = true;
+    LAYERS[id] = pk;
     LAYER_ORDER.splice(1, 0, id);   // 插在「我的覆盖」下面，排在软件包上面
     syncAll();
     saveState();
@@ -2550,14 +2631,15 @@ function boot() {
   const q = new URLSearchParams(mq ? mq[1] : '');
 
   loadState();                       // ① 先读回上次保存的状态（URL hash 优先，其次 localStorage）
-  if (q.has('a')) LAYERS.user.params.alpha = clamp(+q.get('a') / 100, 0, 1);
-  if (q.has('blur')) LAYERS.user.params.blur = clamp(+q.get('blur'), 0, 100);
-  if (q.has('r')) LAYERS.user.params.radius = clamp(+q.get('r') / 100, 0, 2);
+  // URL 参数同样走净化（M4d / Q27）：非法值丢弃回默认，不再产生 NaN / TypeError / 非法壁纸
+  if (q.has('a')) { const v = Number(q.get('a')); if (isFinite(v)) LAYERS.user.params.alpha = clamp(v / 100, 0, 1); }
+  if (q.has('blur')) { const v = Number(q.get('blur')); if (isFinite(v)) LAYERS.user.params.blur = clamp(v, 0, 100); }
+  if (q.has('r')) { const v = Number(q.get('r')); if (isFinite(v)) LAYERS.user.params.radius = clamp(v / 100, 0, 2); }
   if (q.has('auto')) S.auto = q.get('auto') !== '0';
-  if (q.has('wall')) S.wall = q.get('wall');
+  if (q.has('wall')) { const w = sanitizeWall(q.get('wall')); if (w) S.wall = w; }
   if (q.has('debug')) S.debug = q.get('debug') !== '0';
   if (q.get('compare') === '1') S.comparing = true;
-  if (q.has('mode')) LAYERS.user.mode = q.get('mode') === 'auto' ? 'system' : q.get('mode');
+  if (q.has('mode')) { const m = q.get('mode') === 'auto' ? 'system' : sanitizeMode(q.get('mode')); if (m) LAYERS.user.mode = m; }
 
   buildPresets();
   buildSlotTable();
@@ -2613,7 +2695,7 @@ window.__glass = {
     return {
       seed: S.seed, hct: S.hct, pal: S.pal, results: S.results,
       params: S.params, slots: S.slots, view: S.view, auto: S.auto,
-      mode: S.mode, seedMode: S.seedMode, manualSeed: S.manualSeed
+      mode: S.mode, seedMode: S.seedMode, manualSeed: S.manualSeed, wall: S.wall
     };
   }
 };

@@ -5,6 +5,26 @@
 
 ---
 
+## 2026-12-26 · M4d：持久化 schema v2 / 迁移器 / 三入口共用净化（Q26–Q28）
+
+**做了什么**
+- 存档升级 **schema v2**：`LS_KEY` → `mgs.state.v2`；`loadState` 读取顺序 = URL hash → v2 存档 → **v1 旧档迁移**；迁移不覆盖/不删除 v1（可回滚），首次用户操作后状态自然落盘为 v2（保持「首屏不落盘」不变量）。
+- 新增统一净化层（`sanitizeState / sanitizePackDef / sanitizeSlots / sanitizeMode / sanitizeSeedMode / sanitizeWall / sanitizeManualSeed`）：URL `#s=`、localStorage 存档、`.pack` 导入三入口共用；字段白名单 + 枚举校验 + 钳制——未知参数/槽丢弃（`normalizeParams` 只认 `PARAM_LIMITS`）、slots 钳 ±40%、`shadow` 钳到 0/1/2 离散档、mode/seedMode/wall/view 逐项校验、`order` 去重截断。
+- `normalizeData` 重写为**逐项校验 + 纯构建**：nav 项必须有 id 且指向存在的视图（悬空导航/最近打开逐条过滤）、mods 非数组不抛错、`setData` 变为原子替换（构建失败保留原数据并返回 false）——Q28。
+- `importPack` 改走 `sanitizePackDef`（mode/seedMode 白名单、version 截断 16 字符、manualSeed 经 `parseSeed`）；`normalizeSlots` 并入 `sanitizeSlots` 后删除。
+- `boot` 的 URL 参数（`?a/blur/r/wall/mode`）逐一净化：`?a=abc` 不再产生 NaN、`?wall=nope` 不再启动中断、`?mode=bogus` 回退跟随系统——Q27。
+- `__glass.state` 增加 `wall` 字段（只读，供测试与宿主脚本核对壁纸选择）。
+- `test/smoke.js` +20 断言（88 → **108**）：v1 迁移生效且 v1 保留 / 首次操作落盘 v2 / 坏档逐字段回退 / URL 非法回退与合法生效 / 导入越界包净化 / setData 原子与悬空数据过滤。
+
+**为什么这么定**
+- 迁移策略选「v1 只读迁移、不删除旧键」：迁移失败可回滚，旧版本程序仍能读 v1；写回时机遵守「首屏不落盘」不变量（写 v2 发生在首次真实用户操作）。
+- 净化收敛到一个模块而不是三处各写各的：Q26/Q27 的根因就是入口之间校验不一致。
+- `shadow` 在 normalizeParams 里取整而不是改 PARAM_LIMITS：它本质是 `SHADOWS[0..2]` 的离散索引，连续量程是历史误设。
+
+**验收**：`npm run check` 全绿 —— verify **5,279** ✓、smoke **108** ✓、`shell.html` 208.3 KB。
+
+---
+
 ## 2026-12-26 · M4a：求解数学单源到 vendor/core.js（monet-ui-kit core）
 
 **做了什么**

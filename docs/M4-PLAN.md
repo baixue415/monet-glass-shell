@@ -1,6 +1,6 @@
 # M4 计划：并入 monet-ui-kit + 壳层四件（引擎统一 / 标准件替换 / 路由 / 持久化 / 撤销 / 命令面板）
 
-> 状态：**已确认（2026-12-26），分片施工中**——M4a ✅ 已完成（verify 5,279 ✓ · smoke 88 ✓），其余切片按 §1 顺序推进。对应 `monet-ui-kit` 侧 PROGRESS 的 M4 行（S1-6 / S2-1 / S2-4 / S3-1 / S3-3 / R9 / R10 / R15）与本仓库 backlog R1 / R4 / R9 / R13 / R15 / R16。
+> 状态：**已确认（2026-12-26），分片施工中**——M4a ✅（smoke 88）、M4d ✅（smoke 108，Q26–Q28 answered），其余切片按 §1 顺序推进。对应 `monet-ui-kit` 侧 PROGRESS 的 M4 行（S1-6 / S2-1 / S2-4 / S3-1 / S3-3 / R9 / R10 / R15）与本仓库 backlog R1 / R4 / R9 / R13 / R15 / R16。
 > 完成判据（总）：`npm run check` 全绿（verify + smoke），smoke 87 → 预计 130+；键盘完整走通主路径；撤销 / 恢复可测；ARCHITECTURE / README / DECISIONS / ISSUES 同步。
 
 ## 0. 基线（2026-12-26 实测）
@@ -32,7 +32,7 @@
 - 与现有 `#s=` 外观状态 hash **并存**：路由只管视图，不迁参数；file:// 场景沿用 hash 兜底策略。
 - 验收：smoke +N（非法 view 回退、合法切换、浏览器后退恢复、复制链接）。
 
-### M4d 持久化 schema / 迁移（R1 / Q26–Q28）
+### M4d 持久化 schema / 迁移（R1 / Q26–Q28）· ✅ 已完成（2026-12-26，smoke 108）
 - `LS_KEY` 升 `mgs.state.v2`：v1→v2 迁移器（字段白名单 + sanitize + 非法回退默认）；坏 v1 / 坏 v2 一律回默认并写回合法 v2；URL `#s=` 参数与 `.pack` 导入共用同一 sanitize（`.pack` 沿用 `PARAM_LIMITS` 钳制 + schema 校验）。
 - 验收：smoke +N（v1 存档迁移、坏档回默认、URL 非法值回退）；ISSUES Q26–Q28 关闭。
 

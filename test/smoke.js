@@ -66,7 +66,7 @@ function eq(actual, expected, name) {
   // 清掉持久化后再进页面，保证每个用例从干净状态开始
   async function fresh(q = '') {
     await go(`${origin}/shell.html`);
-    await cdp.eval(`localStorage.removeItem('mgs.state.v1'); location.hash = '';`);
+    await cdp.eval(`localStorage.removeItem('mgs.state.v1'); localStorage.removeItem('mgs.state.v2'); location.hash = '';`);
     await go(`${origin}/shell.html${q}`);
   }
   const DAY = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -136,14 +136,14 @@ function eq(actual, expected, name) {
       __glass.setUser('mode', null, 'light');
       const am = document.getElementById('autoMode'); am.checked = false; am.dispatchEvent(new Event('change'));
     })()`);
-    const ls1 = JSON.parse(await cdp.eval(`localStorage.getItem('mgs.state.v1')`));
+    const ls1 = JSON.parse(await cdp.eval(`localStorage.getItem('mgs.state.v2')`));
     ok(ls1 && ls1.params.alpha === 0.5 && ls1.slots.card === -0.2 && ls1.mode === 'light' && ls1.auto === false, '写盘内容齐全（params/slots/mode/auto）', JSON.stringify(ls1));
     await reload();
     const r1 = await cdp.eval(`(() => { const s = __glass.state; return {
       alpha: s.params.alpha, card: s.slots.card, mode: s.mode, auto: s.auto,
       bodyLight: document.body.classList.contains('light'),
       cb: document.getElementById('autoMode').checked,
-      ls: localStorage.getItem('mgs.state.v1')
+      ls: localStorage.getItem('mgs.state.v2')
     }; })()`);
     eq(r1.alpha, 0.5, '刷新后不透明度恢复 0.5（Q1）');
     eq(r1.card, -0.2, '刷新后槽覆盖恢复 -0.2（Q1）');
@@ -151,6 +151,40 @@ function eq(actual, expected, name) {
     ok(r1.auto === false && r1.cb === false, '刷新后自动补偿开关仍为关（Q9）');
     const lsp = JSON.parse(r1.ls || '{}');
     ok(lsp.params && lsp.params.alpha === 0.5, '刷新后存档未被清空/覆盖（启动不落盘）', r1.ls);
+
+    // ================= 2b. schema v2 迁移与输入净化（M4d / Q26 / Q27） =================
+    console.log('\n[2b] schema v2 迁移与输入净化');
+    // A. v1 旧档迁移：字段逐一生效，v1 保留不删，首屏不落盘
+    await go(`${origin}/shell.html`);
+    await cdp.eval(`localStorage.removeItem('mgs.state.v2'); localStorage.setItem('mgs.state.v1', JSON.stringify({ v: 1, params: { alpha: 0.5 }, slots: { card: -0.2 }, mode: 'light', seedMode: 'manual', manualSeed: 4278190335, wall: 'sea', view: '数据', order: ['user', 'app', 'base'] }));`);
+    await reload();
+    const mig = await cdp.eval(`(() => { const s = __glass.state; return { alpha: s.params.alpha, card: s.slots.card, mode: s.mode, wall: s.wall, view: s.view, seedMode: s.seedMode, manualSeed: s.manualSeed, v1: !!localStorage.getItem('mgs.state.v1'), v2raw: localStorage.getItem('mgs.state.v2') }; })()`);
+    ok(mig.alpha === 0.5 && mig.card === -0.2 && mig.mode === 'light' && mig.wall === 'sea' && mig.view === '数据', 'v1 旧档迁移：params/slots/mode/wall/view 全部生效', JSON.stringify(mig));
+    ok(mig.seedMode === 'manual' && mig.manualSeed === 4278190335, 'v1 旧档迁移：seedMode/manualSeed 生效');
+    ok(mig.v1 === true && mig.v2raw === null, '迁移不覆盖 v1 旧档；首屏不落盘（v2 等首次用户操作再写）');
+    // B. 迁移后首次用户操作 → 落盘为 v2
+    await cdp.eval(`__glass.setUser('params', 'alpha', 0.62)`);
+    await sleep(150);
+    const mig2 = await cdp.eval(`(() => { const v2 = JSON.parse(localStorage.getItem('mgs.state.v2') || 'null'); return { has: !!v2, ver: v2 && v2.v, alpha: v2 && v2.params.alpha, v1kept: !!localStorage.getItem('mgs.state.v1') }; })()`);
+    ok(mig2.has && mig2.ver === 2 && mig2.alpha === 0.62 && mig2.v1kept, '迁移后首次用户操作落盘为 v2（v:2、迁移值在内），v1 仍保留', JSON.stringify(mig2));
+    // C. 坏档净化：非法值逐字段回退，启动不炸
+    await go(`${origin}/shell.html`);
+    await cdp.eval(`localStorage.removeItem('mgs.state.v1'); localStorage.setItem('mgs.state.v2', JSON.stringify({ v: 2, params: { alpha: 'abc', bogus: 1, blur: 999 }, slots: { rail: 9, oops: 1 }, mode: 'bogus', seedMode: 'weird', manualSeed: 'x', wall: 'nope', view: 'nope', order: ['user', 'user', 'nope'], custom: [{ id: 'imp bad id', name: 'x' }] }));`);
+    await reload();
+    const bad = await cdp.eval(`(() => { const s = __glass.state; return { n: s.results.length, alpha: s.params.alpha, blur: s.params.blur, rail: s.slots.rail, nav: s.slots.nav, mode: s.mode, wall: s.wall, view: s.view, packs: [...document.querySelectorAll('#packList .pack .nm')].map(n => n.textContent) }; })()`);
+    ok(bad.n === 13 && bad.alpha === 0.78 && bad.blur === 100, '坏档：非法参数丢弃/钳制（alpha 回默认 .78、blur 钳到上限 100），启动不炸 13 项', JSON.stringify(bad));
+    ok(bad.rail === 0.4 && bad.nav === 0.16, '坏档：slots 钳到 ±40%、未知槽丢弃（nav 回 app 包 0.16）', JSON.stringify(bad));
+    ok(bad.mode === 'dark' && bad.wall === 'sunset', '坏档：mode/wall 非法回退（dark / 默认壁纸）', JSON.stringify(bad));
+    ok(bad.view === '概览', '坏档：view 非法回退默认视图');
+    ok(bad.packs.length === 3, '坏档：非法包定义（id 不合法）整包丢弃，无幽灵包', JSON.stringify(bad.packs));
+    // D. URL 参数净化（Q27）
+    await fresh('?a=abc&blur=abc&r=abc&mode=bogus&wall=nope');
+    const urlBad = await cdp.eval(`(() => { const s = __glass.state; return { n: s.results.length, alpha: s.params.alpha, blur: s.params.blur, radius: s.params.radius, mode: s.mode, wall: s.wall }; })()`);
+    ok(urlBad.n === 13 && urlBad.alpha === 0.78 && urlBad.blur === 24 && urlBad.radius === 1 && urlBad.mode === 'dark' && urlBad.wall === 'sunset', 'URL 非法参数（a/blur/r/mode/wall）全部回退默认，启动不炸（Q27）', JSON.stringify(urlBad));
+    // E. URL 合法参数仍生效
+    await fresh('?a=42&blur=8&mode=light&wall=sea');
+    const urlOk = await cdp.eval(`(() => { const s = __glass.state; return { alpha: s.params.alpha, blur: s.params.blur, mode: s.mode, wall: s.wall, bodyLight: document.body.classList.contains('light') }; })()`);
+    ok(urlOk.alpha === 0.42 && urlOk.blur === 8 && urlOk.mode === 'light' && urlOk.wall === 'sea' && urlOk.bodyLight, 'URL 合法参数（a/blur/mode/wall）仍生效', JSON.stringify(urlOk));
 
     // ================= 3. 裸文字模式（Q2 / Q3） =================
     console.log('\n[3] 裸文字模式与边框恢复');
@@ -163,7 +197,7 @@ function eq(actual, expected, name) {
         bodyBare: document.body.classList.contains('bare'), bareEls: document.querySelectorAll('.bare-el').length,
         cardBg: getComputedStyle(card).backgroundColor, cardClass: card.classList.contains('bare-el'),
         miniCardBg: mc ? getComputedStyle(mc).backgroundColor : 'no-mini',
-        ls: localStorage.getItem('mgs.state.v1'), aaFoot: document.getElementById('aaFoot').textContent };
+        ls: localStorage.getItem('mgs.state.v2'), aaFoot: document.getElementById('aaFoot').textContent };
     })()`);
     ok(bare.thrown === null, 'alpha=0 不抛异常（Q2）', bare.thrown);
     eq(bare.n, 13, 'alpha=0 仍产出 13 项求解结果');
@@ -203,20 +237,20 @@ function eq(actual, expected, name) {
     ok(sp2.comparing && sp2.alpha === 1, '非输入焦点按住空格进入极简对比档', JSON.stringify(sp2));
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: ' ', code: 'Space', windowsVirtualKeyCode: 32 });
     await sleep(250);
-    const sp3 = await cdp.eval(`({ comparing: document.body.classList.contains('comparing'), alpha: __glass.state.params.alpha, ls: JSON.parse(localStorage.getItem('mgs.state.v1') || '{}').params })`);
+    const sp3 = await cdp.eval(`({ comparing: document.body.classList.contains('comparing'), alpha: __glass.state.params.alpha, ls: JSON.parse(localStorage.getItem('mgs.state.v2') || '{}').params })`);
     ok(!sp3.comparing && sp3.alpha === 0.78, '松开空格还原原参数（不写包）', JSON.stringify(sp3));
     ok(!sp3.ls || sp3.ls.alpha === undefined, '对比档不污染存档', JSON.stringify(sp3.ls));
 
     // ================= 5. 三入口落盘（Q5） =================
     console.log('\n[5] 预设 / 取色策略 / 手选色卡 落盘');
     await fresh();
-    const p1 = await cdp.eval(`(() => { document.querySelector('.preset[data-preset="minimal"]').click(); return { alpha: __glass.state.params.alpha, ls: JSON.parse(localStorage.getItem('mgs.state.v1')) }; })()`);
+    const p1 = await cdp.eval(`(() => { document.querySelector('.preset[data-preset="minimal"]').click(); return { alpha: __glass.state.params.alpha, ls: JSON.parse(localStorage.getItem('mgs.state.v2')) }; })()`);
     ok(p1.alpha === 1 && p1.ls.params && p1.ls.params.alpha === 1 && p1.ls.params.blur === 0 && p1.ls.params.radius === 0 && p1.ls.params.shadow === 0, '点预设落盘（Q5）', JSON.stringify(p1.ls.params));
-    const p2 = await cdp.eval(`(() => { document.querySelector('#seedSeg button[data-seed="cluster"]').click(); return { seedMode: __glass.state.seedMode, ls: JSON.parse(localStorage.getItem('mgs.state.v1')) }; })()`);
+    const p2 = await cdp.eval(`(() => { document.querySelector('#seedSeg button[data-seed="cluster"]').click(); return { seedMode: __glass.state.seedMode, ls: JSON.parse(localStorage.getItem('mgs.state.v2')) }; })()`);
     ok(p2.seedMode === 'cluster' && p2.ls.seedMode === 'cluster', '切「主色簇」落盘（Q5）', JSON.stringify({ mode: p2.seedMode, ls: p2.ls.seedMode }));
     const cardCount = await cdp.eval(`document.querySelectorAll('.seedcard').length`);
     ok(cardCount >= 2, '候选色卡渲染正常', 'count=' + cardCount);
-    const p3 = await cdp.eval(`(() => { document.querySelectorAll('.seedcard')[1].click(); const s = __glass.state; const ls = JSON.parse(localStorage.getItem('mgs.state.v1')); return { seedMode: s.seedMode, manualSeed: s.manualSeed, seed: s.seed, lsSeedMode: ls.seedMode, lsManual: ls.manualSeed }; })()`);
+    const p3 = await cdp.eval(`(() => { document.querySelectorAll('.seedcard')[1].click(); const s = __glass.state; const ls = JSON.parse(localStorage.getItem('mgs.state.v2')); return { seedMode: s.seedMode, manualSeed: s.manualSeed, seed: s.seed, lsSeedMode: ls.seedMode, lsManual: ls.manualSeed }; })()`);
     ok(p3.seedMode === 'manual' && p3.seed === p3.manualSeed && p3.lsSeedMode === 'manual' && p3.lsManual === p3.manualSeed, '手选候选色卡落盘且调色板生效（Q5）', JSON.stringify(p3));
     await reload();
     const p4 = await cdp.eval(`({ alpha: __glass.state.params.alpha, seedMode: __glass.state.seedMode, manualSeed: __glass.state.manualSeed, seed: __glass.state.seed })`);
@@ -231,7 +265,7 @@ function eq(actual, expected, name) {
       const m = { seed: __glass.state.seed >>> 0, manualSeed: __glass.state.manualSeed >>> 0, seedMode: __glass.state.seedMode };
       document.getElementById('resetBtn').click();
       const c = { seed: __glass.state.seed >>> 0, manualSeed: __glass.state.manualSeed, seedMode: __glass.state.seedMode, alpha: __glass.state.params.alpha };
-      const ls = JSON.parse(localStorage.getItem('mgs.state.v1'));
+      const ls = JSON.parse(localStorage.getItem('mgs.state.v2'));
       return { freshSeed, m, c, ls: { params: ls.params, slots: ls.slots, seedMode: ls.seedMode, manualSeed: ls.manualSeed } };
     })()`);
     ok(q6.m.seedMode === 'manual' && q6.m.seed === q6.m.manualSeed, '前置：手选种子已生效', JSON.stringify(q6.m));
@@ -249,7 +283,7 @@ function eq(actual, expected, name) {
     ok(railRow && railRow.v === -30 && railRow.min <= -30 && railRow.actual === -0.3, 'rail 槽滑杆不再被钳制：value=-30、量程覆盖（Q7）', JSON.stringify(railRow));
     ok(q7.every(r => Math.abs(r.v - r.actual * 100) <= 0.5), '五个槽的滑杆位置都等于实际偏移', JSON.stringify(q7.map(r => [r.slot, r.v, r.actual])));
     await cdp.eval(`(() => { const rw = [...document.querySelectorAll('#slotTable .rw')].find(r => r.dataset.slot === 'nav'); const i = rw.querySelector('input'); i.value = 8; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-    const q7b = await cdp.eval(`({ nav: __glass.state.slots.nav, ls: JSON.parse(localStorage.getItem('mgs.state.v1')).slots.nav })`);
+    const q7b = await cdp.eval(`({ nav: __glass.state.slots.nav, ls: JSON.parse(localStorage.getItem('mgs.state.v2')).slots.nav })`);
     ok(q7b.nav === 0.08 && q7b.ls === 0.08, '拖动槽滑杆即时生效并落盘', JSON.stringify(q7b));
     await cdp.eval(`document.getElementById('closeSettings').click()`);
     await sleep(200);
@@ -261,7 +295,7 @@ function eq(actual, expected, name) {
     ok(nav1.view === '数据' && nav1.railOn.join() === '数据' && nav1.tabOn.join() === '数据' && nav1.h1 === '数据看板', '点抽屉「数据」：抽屉与标签同时高亮（Q8）', JSON.stringify(nav1));
     const nav2 = await cdp.eval(`(() => { document.querySelector('.tab[data-view="数据"]').click(); return { view: __glass.state.view, railOn: [...document.querySelectorAll('.rail-item.on')].map(b => b.dataset.view), tabOn: [...document.querySelectorAll('.tab.on')].map(b => b.dataset.view) }; })()`);
     ok(nav2.railOn.join() === '数据' && nav2.tabOn.join() === '数据', '点标签「数据看板」：两侧同时高亮', JSON.stringify(nav2));
-    const nav3 = await cdp.eval(`(() => { document.querySelector('.recent .row').click(); return { view: __glass.state.view, title: document.querySelector('.greet h1').textContent, railOn: [...document.querySelectorAll('.rail-item.on')].map(b => b.dataset.view), tabOn: [...document.querySelectorAll('.tab.on')].map(b => b.dataset.view), saved: JSON.parse(localStorage.getItem('mgs.state.v1')).view }; })()`);
+    const nav3 = await cdp.eval(`(() => { document.querySelector('.recent .row').click(); return { view: __glass.state.view, title: document.querySelector('.greet h1').textContent, railOn: [...document.querySelectorAll('.rail-item.on')].map(b => b.dataset.view), tabOn: [...document.querySelectorAll('.tab.on')].map(b => b.dataset.view), saved: JSON.parse(localStorage.getItem('mgs.state.v2')).view }; })()`);
     ok(nav3.view === '数据' && nav3.title === 'Q4 增长看板' && nav3.railOn.join() === '数据' && nav3.tabOn.join() === '数据', '点最近打开：按声明的 view 高亮并显示文档标题（Q8）', JSON.stringify(nav3));
     eq(nav3.saved, '数据', '视图切换落盘');
     const nav4 = await cdp.eval(`(() => { document.querySelector('.tab[data-view="概览"]').click(); const card = document.querySelector('#modGrid .card'); const name = card.dataset.name; card.click(); return { name, view: __glass.state.view, h1: document.querySelector('.greet h1').textContent, railOn: [...document.querySelectorAll('.rail-item.on')].map(b => b.dataset.view), tabOn: [...document.querySelectorAll('.tab.on')].map(b => b.dataset.view) }; })()`);
@@ -288,6 +322,24 @@ function eq(actual, expected, name) {
     const setd2 = await cdp.eval(`(() => { document.querySelector('.rail-item[data-view="b"]').click(); return { view: __glass.state.view, h1: document.querySelector('.greet h1').textContent, railOn: [...document.querySelectorAll('.rail-item.on')].map(b => b.dataset.view), tabOn: [...document.querySelectorAll('.tab.on')].map(b => b.dataset.view), cards: [...document.querySelectorAll('#modGrid .card')].map(c => c.dataset.name) }; })()`);
     ok(setd2.view === 'b' && setd2.h1 === '乙问候' && setd2.railOn.join() === 'b' && setd2.tabOn.join() === 'b' && setd2.cards.join() === '乙模块,乙二', 'setData 后新导航/卡片点击正常', JSON.stringify(setd2));
 
+    // ================= 8b. setData 逐项校验 + 原子（M4d / Q28） =================
+    console.log('\n[8b] setData 原子替换与非法数据过滤');
+    await fresh();
+    const bad28 = await cdp.eval(`(() => {
+      const r = __glass.setData({ product: 'x', nav: { rail: [{ id: 'nope' }] }, views: {}, mods: 'oops', recent: [{ title: 'r', view: 'ghost' }] });
+      return { ret: r, h1: document.querySelector('.greet h1').textContent,
+        cards: document.querySelectorAll('#modGrid .card').length,
+        nav: [...document.querySelectorAll('.rail-item')].map(b => b.dataset.view),
+        recent: document.querySelectorAll('.recent .row').length,
+        n: __glass.state.results.length, prod: __glass.data.product };
+    })()`);
+    const badOk = await cdp.eval(`({ n: __glass.state.results.length, bad: __glass.state.results.filter(r => !r.ok).length, minCR: Math.min(...__glass.state.results.map(r => r.ratio)) })`);
+    ok(bad28.ret === true && bad28.cards === 3 && bad28.h1 === '概览' && badOk.bad === 0 && badOk.minCR >= 4.5, 'setData 非法数据：逐项过滤后原子替换，不抛错、不空白页、新视图求解仍全达标（Q28）', JSON.stringify({ bad28, badOk }));
+    ok(badOk.n >= 1, 'setData：兜底视图按 DOM 目标数求解（3 卡 + 无 recent → ' + badOk.n + ' 项）');
+    ok(bad28.nav.length === 0 && bad28.recent === 0 && bad28.prod === 'x', 'setData：悬空 view 的导航/最近打开被丢弃，product 仍被采用', JSON.stringify(bad28));
+    const back28 = await cdp.eval(`(() => { __glass.setData(window.MGS_DATA); return { h1: document.querySelector('.greet h1').textContent, cards: document.querySelectorAll('#modGrid .card').length }; })()`);
+    ok(back28.h1 === '下午好' && back28.cards === 8, 'setData 恢复默认演示数据正常', JSON.stringify(back28));
+
     // ================= 9. 导入包（Q10）+ XSS =================
     console.log('\n[9] 导入皮肤包与安全转义');
     await fresh();
@@ -296,7 +348,7 @@ function eq(actual, expected, name) {
     tmpFiles.push(packA, packEvil);
     fs.writeFileSync(packA, JSON.stringify({ version: '.2', name: '手选种子包', seedMode: 'manual', manualSeed: '#c8a0c0', params: { alpha: 0.85 }, slots: { card: -0.05 } }));
     await importFile(packA);
-    const imp = await cdp.eval(`(() => { const s = __glass.state; const ls = JSON.parse(localStorage.getItem('mgs.state.v1')); return { seedMode: s.seedMode, manualSeed: s.manualSeed, seed: s.seed, alpha: s.params.alpha, card: s.slots.card, packs: [...document.querySelectorAll('#packList .pack .nm')].map(n => n.textContent), custom: ls.custom && ls.custom.length, order: ls.order }; })()`);
+    const imp = await cdp.eval(`(() => { const s = __glass.state; const ls = JSON.parse(localStorage.getItem('mgs.state.v2')); return { seedMode: s.seedMode, manualSeed: s.manualSeed, seed: s.seed, alpha: s.params.alpha, card: s.slots.card, packs: [...document.querySelectorAll('#packList .pack .nm')].map(n => n.textContent), custom: ls.custom && ls.custom.length, order: ls.order }; })()`);
     ok(imp.seedMode === 'manual' && imp.manualSeed === 0xffc8a0c0 && imp.seed === 0xffc8a0c0, '导入带 manualSeed 的包生效（Q10）', JSON.stringify({ seedMode: imp.seedMode, manualSeed: imp.manualSeed, seed: imp.seed }));
     ok(imp.alpha === 0.85 && Math.abs(imp.card + 0.05) < 1e-9, '导入包 params/slots 生效', JSON.stringify({ alpha: imp.alpha, card: imp.card }));
     ok(imp.packs[1] === '手选种子包' && imp.custom >= 1 && imp.order[1] && imp.order[1].indexOf('imp') === 0, '包插在 user 之下、app 之上并随存档持久化', JSON.stringify(imp.order));
@@ -307,13 +359,32 @@ function eq(actual, expected, name) {
     ok(imp2.covers.length === 5 && imp2.covers[0].indexOf('高对比·低模糊') > 0, '覆盖明细显示提供者', imp2.covers.join(' | '));
     await shot('04-imported-packs');
     await reload();
-    const imp3 = await cdp.eval(`(() => { const s = __glass.state; const ls = JSON.parse(localStorage.getItem('mgs.state.v1')); return { seedMode: s.seedMode, seed: s.seed, manualSeed: s.manualSeed, alpha: s.params.alpha, blur: s.params.blur, packs: ls.custom.map(c => c.name), n: s.results.length }; })()`);
+    const imp3 = await cdp.eval(`(() => { const s = __glass.state; const ls = JSON.parse(localStorage.getItem('mgs.state.v2')); return { seedMode: s.seedMode, seed: s.seed, manualSeed: s.manualSeed, alpha: s.params.alpha, blur: s.params.blur, packs: ls.custom.map(c => c.name), n: s.results.length }; })()`);
     ok(imp3.seedMode === 'manual' && imp3.manualSeed === 0xffc8a0c0 && imp3.seed === 0xffc8a0c0, '刷新后手选种子随包恢复', JSON.stringify(imp3));
     ok(imp3.alpha === 0.92 && imp3.blur === 6 && imp3.packs.length === 2, '刷新后两个导入包都恢复', JSON.stringify(imp3));
     fs.writeFileSync(packEvil, JSON.stringify({ name: '<img src=x onerror="window.__xss=1">', params: { alpha: 0.7 } }));
     await importFile(packEvil);
     const xss = await cdp.eval(`({ xss: !!window.__xss, img: !!document.querySelector('#packList img'), first: [...document.querySelectorAll('#packList .nm')].map(n => n.textContent)[1] })`);
     ok(!xss.xss && !xss.img && xss.first.indexOf('<img') === 0, '恶意包名按文本转义、不执行（XSS 防护）', JSON.stringify(xss));
+
+    // ================= 9b. 导入包净化（M4d / Q26） =================
+    console.log('\n[9b] 导入包输入净化');
+    await fresh();
+    const packBad = path.join(os.tmpdir(), 'mgs-smoke-badpack-' + process.pid + '.pack');
+    tmpFiles.push(packBad);
+    fs.writeFileSync(packBad, JSON.stringify({ name: '越界包', version: '9'.repeat(30), mode: 'weird', seedMode: 'weird', manualSeed: 'nope', params: { alpha: 'x', shadow: 1.5, bogus: 2 }, slots: { rail: 9, oops: 3 } }));
+    await importFile(packBad);
+    const pkChk = await cdp.eval(`(() => {
+      const s = __glass.state;
+      const ls = JSON.parse(localStorage.getItem('mgs.state.v2') || '{}');
+      const cu = (ls.custom || [])[0] || {};
+      return { packs: [...document.querySelectorAll('#packList .pack .nm')].map(n => n.textContent), shadow: s.params.shadow, rail: s.slots.rail, seedMode: s.seedMode, verLen: (cu.version || '').length, hasBogus: ('bogus' in s.params) || ('oops' in s.slots) };
+    })()`);
+    ok(pkChk.packs.indexOf('越界包') >= 0, '非法字段不阻止导入（白名单只丢弃坏字段）');
+    ok(pkChk.shadow === 2, '导入包净化：shadow 钳到离散档 2（不再无阴影+空标签，Q26）', JSON.stringify(pkChk));
+    ok(pkChk.rail === 0.4 && !pkChk.hasBogus, '导入包净化：slots 钳 ±40%、未知槽/参数丢弃', JSON.stringify(pkChk));
+    ok(pkChk.seedMode === 'ring' || pkChk.seedMode === 'manual', '导入包净化：mode/seedMode 非法值丢弃（回退当前取色策略）', pkChk.seedMode);
+    eq(pkChk.verLen, 16, '导入包净化：version 截断到 16 字符');
 
     // ================= 10. 求解器不变量（Q11 等） =================
     console.log('\n[10] 求解器不变量（页面内真实函数）');

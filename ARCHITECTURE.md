@@ -49,7 +49,7 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 | 色彩工具 | `lin` `lum` `contrast` `mix` `esc` | 纯函数，无状态；除 `esc` 外单源 `vendor/core.js`（M4a，monet-ui-kit core 副本） |
 | 状态 | `S` `LAYERS` `LAYER_ORDER` | 见上 |
 | 包合并 | `resolveLayers` `syncSnapshot` `syncAll` `setUser` `clearUser` `slotOwner` | 三层叠加、快照派生、写入与清空；取色规则变了自动重取色 |
-| 持久化 | `saveState` `loadState` `stateToHash` `shouldUseHash` | localStorage（http）/ URL `#s=`（file 或存储不可用）；`boot` 第一步读回、首屏不落盘 |
+| 持久化 | `saveState` `loadState` `stateToHash` `shouldUseHash` `sanitizeState` | localStorage `mgs.state.v2`（http）/ URL `#s=`（file 或存储不可用）；读取顺序 hash → v2 → v1 迁移；写回只发生在用户操作入口（首屏不落盘）；三入口共用 `sanitizeState/sanitizePackDef` 白名单净化（M4d） |
 | 壁纸 | `drawWallpaper` `setWall` | 生成/绘制到离屏 canvas |
 | 取色 | `extractSeed` `ringSeed` `pickCandidates` | 量化 → seed → 候选 |
 | 色板 | `buildPal` | CorePalette + 钳制中性板 |
@@ -102,7 +102,7 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 | `apply()` 89 行 | app.js | 改一处易伤另一处 | 拆出 `writeVars()` / `solveTargets()` |
 | `bindUI()` 161 行 | app.js | 新增控件容易漏绑 | 按区块拆成 `bindEditor` / `bindViewer` |
 | ~~纯函数与状态求解混在 `app.js`~~ | app.js / vendor/core.js | 已解决（2026-12-26，M4a）：求解数学单源到 `vendor/core.js`（monet-ui-kit core 副本），`verify.js` 直接加载同一实现 | 已完成：见 DECISIONS D12 |
-| 存储 schema 无迁移器 | `loadState` | `v !== 1` 直接忽略 | 宿主接管时顺带做 |
+| ~~存储 schema 无迁移器~~ | `loadState` | v1 旧档自动迁移到 v2（不删旧键、可回滚）；URL/pack/存档共用白名单净化 | 已完成（2026-12-26，M4d）：见 DECISIONS D13 |
 | 单文件 199.6 KB | shell.html | Web 端首屏 | 按需拆分包 |
 | 视图内容是演示态 | `demo-data.js` | 只演示结构，无真实数据源 | 宿主用 `__glass.setData()` 接真实数据 |
 | 裸文字极端场景低于 4.5 | `solveBare` | 「最近打开」3.94:1 | Q14 待定：如实标记 or 加 scrim 兜底 |
@@ -110,6 +110,7 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 
 > 已解决（2026-12-19）：UI 层零测试 → `test/smoke.js` 87 项断言；`file://` 持久化 → 启动读档 + hash 兜底已自动化验证；无版本控制 → git 已接入。
 > 已解决（2026-12-26，M4a）：求解数学单源 `vendor/core.js`（monet-ui-kit core 副本），verify.js 直接引用同一实现；D5 / ISSUES Q17 落地。
+> 已解决（2026-12-26，M4d）：存储 schema v2 + v1 迁移器 + 三入口共用净化；Q26 / Q27 / Q28 落地（见 DECISIONS D13）。
 
 ## 七、性能特征
 
