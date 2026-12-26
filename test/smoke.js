@@ -559,6 +559,76 @@ function eq(actual, expected, name) {
     ok(uG.proto === 'file:' && uG.view === '数据', 'M4c：file:// 下 ?view= 仍直达（数据），且不 pushState', JSON.stringify(uG));
     await go(`${origin}/shell.html`);
 
+    /* ---------- M4e：外观撤销栈 ---------- */
+    console.log('\n[14c] M4e 外观撤销栈');
+    await fresh();
+    await cdp.eval(`document.getElementById('openSettings').click()`);
+    await sleep(400);
+    // A. 连续拖动合并为一个撤销单元
+    await cdp.eval(`(() => { const rw = [...document.querySelectorAll('#slotTable .rw')].find(r => r.dataset.slot === 'rail'); const i = rw.querySelector('input'); i.value = -20; i.dispatchEvent(new Event('input', { bubbles: true })); i.value = -10; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(600);
+    const eA1 = await cdp.eval(`({ rail: __glass.state.slots.rail, depth: __glass.undo.depth() })`);
+    ok(eA1.rail === -0.1 && eA1.depth.u === 1 && eA1.depth.r === 0, 'M4e：连续拖动合并为一个撤销单元（rail -0.1，栈深 1）', JSON.stringify(eA1));
+    await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }))`);
+    await sleep(250);
+    const eA2 = await cdp.eval(`({ rail: __glass.state.slots.rail, depth: __glass.undo.depth() })`);
+    ok(eA2.rail === -0.3 && eA2.depth.u === 0 && eA2.depth.r === 1, 'M4e：Ctrl+Z 撤销 → rail 回 app 包默认 -0.3（重做栈 1）', JSON.stringify(eA2));
+    // B. 重做
+    await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }))`);
+    await sleep(250);
+    const eB = await cdp.eval(`({ rail: __glass.state.slots.rail, depth: __glass.undo.depth() })`);
+    ok(eB.rail === -0.1 && eB.depth.u === 1 && eB.depth.r === 0, 'M4e：Ctrl+Shift+Z 重做 → rail 回 -0.1', JSON.stringify(eB));
+    // C. 预设 / 手选种子 / 明暗入栈与还原
+    await cdp.eval(`document.querySelector('.preset[data-preset="minimal"]').click()`);
+    await sleep(200);
+    await cdp.eval(`document.querySelectorAll('.seedcard')[1].click()`);
+    await sleep(200);
+    const eC1 = await cdp.eval(`({ alpha: __glass.state.params.alpha, seedMode: __glass.state.seedMode, depth: __glass.undo.depth() })`);
+    ok(eC1.alpha === 1 && eC1.seedMode === 'manual' && eC1.depth.u === 3, 'M4e：预设与手选色卡各为一个撤销单元（栈深 3）', JSON.stringify(eC1));
+    await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }))`);
+    await sleep(250);
+    const eC2 = await cdp.eval(`({ seedMode: __glass.state.seedMode, alpha: __glass.state.params.alpha })`);
+    ok(eC2.seedMode !== 'manual' && eC2.alpha === 1, 'M4e：撤销手选色卡 → 取色策略回上一状态、极简参数保留', JSON.stringify(eC2));
+    await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }))`);
+    await sleep(250);
+    const eC3 = await cdp.eval(`__glass.state.params.alpha`);
+    ok(eC3 === 0.78, 'M4e：撤销预设 → alpha 回默认 0.78', 'alpha=' + eC3);
+    // D. 明暗入栈
+    await cdp.eval(`document.querySelector('#modeSeg button[data-mode="light"]').click()`);
+    await sleep(250);
+    const eD1 = await cdp.eval(`__glass.state.mode`);
+    ok(eD1 === 'light', 'M4e：明暗档切浅色入栈');
+    await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }))`);
+    await sleep(250);
+    const eD2 = await cdp.eval(`__glass.state.mode`);
+    ok(eD2 === 'dark', 'M4e：撤销明暗 → 回深色');
+    // E. 撤销后落盘一致：undo → saveState → reload 与撤销后状态一致
+    await cdp.eval(`__glass.setUser('params', 'alpha', 0.6)`);
+    await sleep(150);
+    await cdp.eval(`__glass.undo.undo()`);
+    await sleep(250);
+    const eE1 = await cdp.eval(`__glass.state.params.alpha`);
+    await reload();
+    const eE2 = await cdp.eval(`__glass.state.params.alpha`);
+    ok(eE1 === 0.78 && eE2 === 0.78, 'M4e：撤销后落盘一致（刷新仍为撤销后的值）', JSON.stringify({ afterUndo: eE1, afterReload: eE2 }));
+    // F. 文本输入不抢 Ctrl+Z
+    await fresh();
+    await cdp.eval(`__glass.setUser('params', 'alpha', 0.5)`);
+    await sleep(150);
+    await cdp.eval(`__glass.undo.intent('t')`);
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.focus(); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true })); })()`);
+    await sleep(200);
+    const eF = await cdp.eval(`({ alpha: __glass.state.params.alpha, depth: __glass.undo.depth() })`);
+    ok(eF.alpha === 0.5 && eF.depth.u === 1, 'M4e：文本框聚焦时 Ctrl+Z 不被劫持（不弹 toast、不消耗撤销栈）', JSON.stringify(eF));
+    // G. 栈上限 50
+    for (let i = 0; i < 55; i++) await cdp.eval(`__glass.undo.intent('t' + ${i})`);
+    const eG1 = await cdp.eval(`__glass.undo.depth()`);
+    ok(eG1.u === 50 && eG1.cap === 50, 'M4e：栈上限 50（55 个意图只留最近 50）', JSON.stringify(eG1));
+    // H. 撤销到底后为空操作
+    for (let i = 0; i < 51; i++) await cdp.eval(`__glass.undo.undo()`);
+    const eH = await cdp.eval(`({ depth: __glass.undo.depth(), alpha: __glass.state.params.alpha })`);
+    ok(eH.depth.u === 0 && eH.depth.r === 50 && eH.alpha === 0.5, 'M4e：连续撤销 50 次后栈空，再撤销为空操作（状态停在最早快照 0.5）', JSON.stringify(eH));
+
     // ================= 13. 全程异常汇总 =================
     console.log('\n[13] 运行期异常');
     ok(errors.length === 0, '全程无未捕获异常 / console.error', errors.slice(0, 5).join(' | '));

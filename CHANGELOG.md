@@ -5,6 +5,25 @@
 
 ---
 
+## 2026-12-26 · M4e：外观撤销栈（Ctrl+Z / Ctrl+Shift+Z）
+
+**做了什么**
+- 快照双栈撤销：撤销单元 = 一次外观意图——预设 / 参数滑杆（**连续拖动 400ms 合并为一次**）/ 槽偏移（同样合并）/ 色卡 / 取色策略 / 明暗 / 清除覆盖；数据与视图导航不进栈。快照范围 = `LAYERS.user`（params / slots / mode / seedMode / manualSeed）。
+- `intentUndo(key)` 在变更前压入「前」快照（key 相同且 <400ms 的意图合并）；`undo / redo` 双栈互换，上限 **50**；还原走 `applyUserSnapshot`（含 seedRuleChanged → 重取色 → apply → 落盘）。
+- 键盘：`Ctrl+Z` 撤销、`Ctrl+Shift+Z` / `Ctrl+Y` 重做；**文本输入里不抢**（交给原生撤销，range 滑杆除外）；撤销 / 重做出 Kit toast（互为 action「重做 / 撤销」）。
+- `clearUser` 入栈：清除覆盖 / 恢复推荐值现在**可撤销**（确认对话框文案同步改为「可用 Ctrl+Z 撤销」）。
+- `__glass.undo` 暴露 `undo / redo / intent(key) / depth()`（宿主与测试钩子）。
+- `test/smoke.js` 126 → **138**：拖动合并 / Ctrl+Z 与 Ctrl+Shift+Z / 预设与色卡与明暗入栈还原 / 撤销后落盘一致（刷新验证）/ 文本框不劫持 / 栈上限 50 / 撤销到底空操作。
+
+**为什么这么定**
+- 快照模型而不是命令反演：外观意图会级联（seedMode 变化触发重取色），反演命令需要为每个入口写逆函数；`LAYERS.user` 只有 5 个字段，快照便宜且天然原子。
+- 合并按「key 相同 + 400ms」而不是计数：滑杆一次拖动触发几十个 input 事件，必须并成一次；不同滑杆 / 不同意图不合并。
+- 「首屏不落盘」不变量保持：undo/redo 还原后走 `saveState()`，仍是用户操作入口。
+
+**验收**：`npm run check` 全绿 —— verify **5,279** ✓、smoke **138** ✓（126+12）、`shell.html` 561.7 KB。
+
+---
+
 ## 2026-12-26 · M4c：URL 路由白名单（?view= + pushState / popstate + 复制链接）
 
 **做了什么**

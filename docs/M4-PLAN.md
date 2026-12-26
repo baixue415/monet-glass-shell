@@ -1,6 +1,6 @@
 # M4 计划：并入 monet-ui-kit + 壳层四件（引擎统一 / 标准件替换 / 路由 / 持久化 / 撤销 / 命令面板）
 
-> 状态：**已确认（2026-12-26），分片施工中**——M4a ✅（88）· M4d ✅（108）· M4b ✅（119，alert 归零）· M4c ✅（126，Q40 answered），剩余 M4e / M4f。对应 `monet-ui-kit` 侧 PROGRESS 的 M4 行（S1-6 / S2-1 / S2-4 / S3-1 / S3-3 / R9 / R10 / R15）与本仓库 backlog R1 / R4 / R9 / R13 / R15 / R16。
+> 状态：**已确认（2026-12-26），分片施工中**——M4a ✅（88）· M4d ✅（108）· M4b ✅（119）· M4c ✅（126）· M4e ✅（138，Q36 撤销部分），剩余 M4f。对应 `monet-ui-kit` 侧 PROGRESS 的 M4 行（S1-6 / S2-1 / S2-4 / S3-1 / S3-3 / R9 / R10 / R15）与本仓库 backlog R1 / R4 / R9 / R13 / R15 / R16。
 > 完成判据（总）：`npm run check` 全绿（verify + smoke），smoke 87 → 预计 130+；键盘完整走通主路径；撤销 / 恢复可测；ARCHITECTURE / README / DECISIONS / ISSUES 同步。
 
 ## 0. 基线（2026-12-26 实测）
@@ -36,7 +36,7 @@
 - `LS_KEY` 升 `mgs.state.v2`：v1→v2 迁移器（字段白名单 + sanitize + 非法回退默认）；坏 v1 / 坏 v2 一律回默认并写回合法 v2；URL `#s=` 参数与 `.pack` 导入共用同一 sanitize（`.pack` 沿用 `PARAM_LIMITS` 钳制 + schema 校验）。
 - 验收：smoke +N（v1 存档迁移、坏档回默认、URL 非法值回退）；ISSUES Q26–Q28 关闭。
 
-### M4e 外观撤销栈（R15 / Q36）
+### M4e 外观撤销栈（R15 / Q36）· ✅ 已完成（2026-12-26，smoke 138）
 - 撤销单元 = 一次外观意图：预设 / 滑杆（连续拖动 400ms 合并为一次）/ 槽偏移 / 色卡 / 取色策略 / 明暗 / alpha·blur·radius·shadow / 手选种子；数据与视图导航**不进栈**。
 - Ctrl+Z 撤销、Ctrl+Shift+Z 重做；栈上限 50；撤销 / 重做出 Kit toast（action「重做」）；不抢输入框焦点。
 - 验收：smoke +N（拖动合并、快照回滚、重做、栈上限、撤销后 saveState 与刷新一致）。

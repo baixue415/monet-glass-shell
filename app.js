@@ -174,6 +174,7 @@ function setUser(section, key, val) {
 }
 
 function clearUser() {
+  intentUndo('clear');   // M4e：清除覆盖也入撤销栈（Ctrl+Z 可恢复）
   LAYERS.user.params = {};
   LAYERS.user.slots = {};
   LAYERS.user.mode = null;
@@ -846,6 +847,7 @@ function bindUI() {
     input.addEventListener('input', () => {
       const v = +input.value;
       paintRange(input);
+      intentUndo('params:' + k);   // M4e：连续拖动合并为一个撤销单元
       if (k === 'alpha') setUser('params', 'alpha', v / 100);
       if (k === 'blur') setUser('params', 'blur', v);
       if (k === 'radius') setUser('params', 'radius', v / 100);
@@ -856,6 +858,7 @@ function bindUI() {
   document.getElementById('presetRow').addEventListener('click', e => {
     const b = e.target.closest('.preset');
     if (!b) return;
+    intentUndo('preset');   // M4e
     Object.assign(LAYERS.user.params, PRESETS[b.dataset.preset].params);
     syncAll();
     saveState();
@@ -868,6 +871,7 @@ function bindUI() {
   if (sg) sg.addEventListener('click', e => {
     const b = e.target.closest('.seedcard');
     if (!b) return;
+    intentUndo('seed');   // M4e：手选色卡入撤销栈
     LAYERS.user.seedMode = 'manual';
     LAYERS.user.manualSeed = +b.dataset.seed;
     syncAll();        // 取色规则变了 → syncAll 自动重取色 + 刷新控件
@@ -878,6 +882,7 @@ function bindUI() {
   if (ss) ss.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
+    intentUndo('seedRule');   // M4e：取色策略入撤销栈
     LAYERS.user.seedMode = b.dataset.seed;
     LAYERS.user.manualSeed = 0;
     syncAll();
@@ -892,6 +897,7 @@ function bindUI() {
   if (ms) ms.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
+    intentUndo('mode');   // M4e：明暗档入撤销栈
     setUser('mode', null, b.dataset.mode);
   });
 
@@ -899,6 +905,7 @@ function bindUI() {
     const rw = e.target.closest('.rw');
     if (!rw || !e.target.matches('input')) return;
     paintRange(e.target);
+    intentUndo('slots:' + rw.dataset.slot);   // M4e：连续拖动合并为一个撤销单元
     setUser('slots', rw.dataset.slot, +e.target.value / 100);
   });
 
@@ -908,7 +915,7 @@ function bindUI() {
     /* M4b（Q36）：破坏性操作补确认对话框，不再直接执行 */
     confirmAction({
       title: '恢复推荐值？',
-      desc: '将清除「我的覆盖」的全部改动（参数 / 槽偏移 / 明暗 / 取色策略），回退到内置包默认值。此操作不可撤销。',
+      desc: '将清除「我的覆盖」的全部改动（参数 / 槽偏移 / 明暗 / 取色策略），回退到内置包默认值。可用 Ctrl+Z 撤销。',
       confirmText: '恢复',
       onConfirm: () => {
         clearUser();
@@ -932,6 +939,20 @@ function bindUI() {
     const fn = pendingConfirm;
     pendingConfirm = null;
     if (fn) fn();
+  });
+
+  // M4e：Ctrl+Z 撤销 / Ctrl+Shift+Z（或 Ctrl+Y）重做；文本输入里交给原生撤销
+  document.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const k = (e.key || '').toLowerCase();
+    if (k !== 'z' && k !== 'y') return;
+    const ae = document.activeElement;
+    const tag = ae && ae.tagName;
+    const typing = ae && ((tag === 'INPUT' && ae.type !== 'range') || tag === 'TEXTAREA' || tag === 'SELECT' || ae.isContentEditable);
+    if (typing) return;                        // 文本框里的 Ctrl+Z 不抢（原生撤销）
+    e.preventDefault();
+    if (k === 'y' || (k === 'z' && e.shiftKey)) redoUser();
+    else undoUser();
   });
 
   document.addEventListener('keydown', e => {
@@ -1311,6 +1332,66 @@ function bindViewRouting() {
   });
 }
 
+/* ---------------- 外观撤销栈（M4e / R15 / Q36） ----------------
+   撤销单元 = 一次外观意图：预设 / 参数滑杆（连续拖动 400ms 合并为一次）/ 槽偏移 / 色卡 /
+   取色策略 / 明暗 / 清除覆盖。快照双栈模型：intentUndo(key) 在变更前压入「前」快照，
+   undo / redo 互换双栈；数据与视图导航不进栈。 */
+const UNDO_LIMIT = 50;
+const undoStack = [];
+const redoStack = [];
+let mergeKey = null, mergeTimer = null;
+
+function userSnapshot() {
+  const u = LAYERS.user;
+  return JSON.parse(JSON.stringify({
+    params: u.params || {}, slots: u.slots || {},
+    mode: u.mode || null, seedMode: u.seedMode || null, manualSeed: u.manualSeed || 0,
+  }));
+}
+
+function applyUserSnapshot(s) {
+  clearTimeout(mergeTimer); mergeKey = null; mergeTimer = null;
+  LAYERS.user.params = Object.assign({}, s.params);
+  LAYERS.user.slots = Object.assign({}, s.slots);
+  LAYERS.user.mode = s.mode;
+  LAYERS.user.seedMode = s.seedMode;
+  LAYERS.user.manualSeed = s.manualSeed;
+  const pm = S.seedMode, pn = S.manualSeed;
+  syncSnapshot();
+  if (seedRuleChanged(pm, pn)) buildPal(extractSeed());   // 取色规则随快照变化时重取色
+  updateLabels();
+  apply();
+  saveState();
+}
+
+// key 相同且间隔 <400ms 的意图（连续拖滑杆）合并为一个撤销单元
+function intentUndo(key) {
+  if (mergeKey !== key) {
+    undoStack.push(userSnapshot());
+    if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+    redoStack.length = 0;
+  }
+  mergeKey = key;
+  clearTimeout(mergeTimer);
+  mergeTimer = setTimeout(() => { mergeKey = null; mergeTimer = null; }, 400);
+}
+
+function undoUser() {
+  if (!undoStack.length) { toast({ title: '没有可撤销的外观改动', tone: 'info' }); return; }
+  clearTimeout(mergeTimer); mergeKey = null; mergeTimer = null;
+  redoStack.push(userSnapshot());
+  applyUserSnapshot(undoStack.pop());
+  toast({ title: '已撤销外观改动', description: 'Ctrl+Z 继续，Ctrl+Shift+Z 重做。', tone: 'info', action: { label: '重做', onClick: () => redoUser() } });
+}
+
+function redoUser() {
+  if (!redoStack.length) { toast({ title: '没有可重做的外观改动', tone: 'info' }); return; }
+  clearTimeout(mergeTimer); mergeKey = null; mergeTimer = null;
+  undoStack.push(userSnapshot());
+  applyUserSnapshot(redoStack.pop());
+  toast({ title: '已重做外观改动', description: 'Ctrl+Shift+Z 继续，Ctrl+Z 撤销。', tone: 'info', action: { label: '撤销', onClick: () => undoUser() } });
+}
+
 const SLOT_ROWS = [
   ['rail', 'surface.rail'], ['nav', 'surface.nav'], ['card', 'surface.card'],
   ['cmd', 'control.input'], ['list', 'surface.list']
@@ -1461,7 +1542,7 @@ function bindPacks() {
       /* M4b（Q36）：清除覆盖是破坏性操作，先确认再执行 */
       confirmAction({
         title: '清除「我的覆盖」？',
-        desc: '将删除全部用户覆盖（参数 / 槽偏移 / 明暗 / 取色策略），回退到内置包默认值。此操作不可撤销。',
+        desc: '将删除全部用户覆盖（参数 / 槽偏移 / 明暗 / 取色策略），回退到内置包默认值。可用 Ctrl+Z 撤销。',
         confirmText: '清除',
         onConfirm: () => {
           clearUser();
@@ -1657,6 +1738,13 @@ window.__glass = {
     LAYER_ORDER.splice(from, 1);
     LAYER_ORDER.splice(Math.max(0, Math.min(to, LAYER_ORDER.length)), 0, id);
     syncAll(); saveState();
+  },
+  // M4e：外观撤销栈（undo/redo/depth；intent 供宿主与测试驱动）
+  undo: {
+    undo: undoUser,
+    redo: redoUser,
+    intent: k => intentUndo(k),
+    depth: () => ({ u: undoStack.length, r: redoStack.length, cap: UNDO_LIMIT }),
   },
   get data() { return JSON.parse(JSON.stringify(DATA)); },
   get state() {
