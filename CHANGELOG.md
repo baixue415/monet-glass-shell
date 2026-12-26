@@ -5,6 +5,25 @@
 
 ---
 
+## 2026-12-26 · M4c：URL 路由白名单（?view= + pushState / popstate + 复制链接）
+
+**做了什么**
+- `boot()` 读取 `?view=`：经 `viewIdFor()` **白名单校验**（必须是 `MGS_DATA` 的 canonical view id），合法则覆盖存档视图直达；非法值忽略回默认（Q40 的 deep link / 分享缺口）。
+- `renderView()` 里 canonical 视图切换时 `pushState({ view }, '?view=…')`（`pushView`）：与当前地址相同不重复入栈；模块详情等**兜底页不路由**（白名单外不进历史）。
+- `popstate` → 按 `event.state.view` / URL `?view=` 恢复视图（`fromPop: true`：不落盘、不推历史）；后退 / 前进都能回到对应视图。
+- 顶栏新增 **「复制视图链接」** 按钮（`#copyViewBtn`）：复制 `?view=<当前 canonical id>`（保留 `#s=`），成功 / 失败走 Kit toast。
+- **与 `#s=` 并存**：路由只管视图；外观参数仍走存档 / hash，两套互不迁移。`file://` 下不 pushState（`?view=` 仍可直达，视图随存档 / hash 恢复）。
+- `test/smoke.js` 119 → **126**：合法直达 / 非法回退 / pushState / 后退恢复 / 前进 / 复制链接内容与 toast / file:// 直达不抛错。
+
+**为什么这么定**
+- 路由白名单复用 `viewIdFor`（数据层的 canonical id 解析）而不是另写正则：`MGS_DATA` 换了视图，路由白名单自动跟随，不会出现「URL 允许但页面不存在」。
+- 只路由视图、不迁外观参数：`#s=` 是整包状态（体量大、含自定义包定义），塞进每条历史记录会让后退/前进变成外观重置；视图是轻量、可分享的坐标（对应 v0.0.4「只把适合分享的状态编码进 URL」）。
+- `S.booted` 门槛：首屏 `buildModules` 的 renderView 不推历史，避免「打开页面就多一条历史记录」。
+
+**验收**：`npm run check` 全绿 —— verify **5,279** ✓、smoke **126** ✓（119+7）、`shell.html` 561.7 KB。
+
+---
+
 ## 2026-12-26 · M4b：标准件反馈替换·第一批（49 角色 + Kit toast / 确认对话框）
 
 **做了什么**

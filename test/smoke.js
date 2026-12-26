@@ -522,6 +522,43 @@ function eq(actual, expected, name) {
     ok(d4.cleared === true && d4.title === '已恢复推荐值', '恢复推荐值：确认后执行并出 success toast', JSON.stringify(d4));
     ok(await cdp.eval(`window.__alerts.length === 0`), 'M4b：整个会话原生 alert 0 次');
 
+    /* ---------- M4c：URL 路由白名单（?view= / pushState / popstate / 复制链接） ---------- */
+    console.log('\n[14b] M4c URL 路由白名单');
+    // A. 合法 ?view= 直达（覆盖存档视图）
+    await fresh('?view=%E6%95%B0%E6%8D%AE');
+    const uA = await cdp.eval(`(() => { const s = __glass.state; return { view: s.view, h1: document.querySelector('.greet h1').textContent, railOn: [...document.querySelectorAll('.rail-item.on')].map(b => b.dataset.view), tabsOn: [...document.querySelectorAll('.tab.on')].map(b => b.dataset.view) }; })()`);
+    ok(uA.view === '数据' && uA.h1 === '数据看板' && uA.railOn.join() === '数据' && uA.tabsOn.join() === '数据', 'M4c：合法 ?view=数据 直达该视图（覆盖存档）', JSON.stringify(uA));
+    // B. 非法 ?view= 回退默认视图，不炸
+    await fresh('?view=nope');
+    const uB = await cdp.eval(`(() => { const s = __glass.state; return { view: s.view, h1: document.querySelector('.greet h1').textContent, n: s.results.length }; })()`);
+    ok(uB.view === '概览' && uB.h1 === '下午好' && uB.n === 13, 'M4c：非法 ?view=nope 回退默认视图（概览），不炸', JSON.stringify(uB));
+    // C. 切视图 pushState + 后退恢复
+    await fresh('?view=%E6%95%B0%E6%8D%AE');
+    await cdp.eval(`document.querySelector('.rail-item[data-view="概览"]').click()`);
+    await sleep(350);
+    const uC = await cdp.eval(`({ url: decodeURIComponent(location.search), view: __glass.state.view })`);
+    ok(uC.url.indexOf('view=概览') >= 0 && uC.view === '概览', 'M4c：点概览 → pushState 写 ?view=概览', JSON.stringify(uC));
+    await cdp.eval(`history.back()`);
+    await sleep(400);
+    const uD = await cdp.eval(`(() => { const s = __glass.state; return { view: s.view, h1: document.querySelector('.greet h1').textContent, railOn: [...document.querySelectorAll('.rail-item.on')].map(b => b.dataset.view) }; })()`);
+    ok(uD.view === '数据' && uD.h1 === '数据看板' && uD.railOn.join() === '数据', 'M4c：浏览器后退 → popstate 恢复上一视图（数据）', JSON.stringify(uD));
+    await cdp.eval(`history.forward()`);
+    await sleep(400);
+    const uE = await cdp.eval(`__glass.state.view`);
+    ok(uE === '概览', 'M4c：前进 → 回到概览', 'view=' + uE);
+    // D. 复制视图链接（stub 剪贴板，断言链接内容）
+    await cdp.eval(`navigator.clipboard.writeText = t => { window.__copied = t; return Promise.resolve(); }; window.__copied = null;`);
+    await cdp.eval(`document.getElementById('copyViewBtn').click()`);
+    await sleep(350);
+    const uF = await cdp.eval(`(() => { const t = document.querySelector('.m-toast'); return { copied: decodeURIComponent(window.__copied || ''), toast: t && t.dataset.tone, title: t && t.querySelector('.m-toast__title')?.textContent }; })()`);
+    ok(uF.copied.indexOf('view=概览') >= 0 && uF.toast === 'success' && uF.title === '已复制视图链接', 'M4c：复制视图链接（?view=概览）并出 success toast', JSON.stringify(uF));
+    // E. file:// 下不 pushState（视图仍随 #s= 恢复，不抛错）
+    await go(`file:///${ROOT.replace(/\\/g, '/')}/shell.html?view=%E6%95%B0%E6%8D%AE`);
+    await sleep(400);
+    const uG = await cdp.eval(`(() => { return { proto: location.protocol, view: __glass.state.view, search: location.search }; })()`);
+    ok(uG.proto === 'file:' && uG.view === '数据', 'M4c：file:// 下 ?view= 仍直达（数据），且不 pushState', JSON.stringify(uG));
+    await go(`${origin}/shell.html`);
+
     // ================= 13. 全程异常汇总 =================
     console.log('\n[13] 运行期异常');
     ok(errors.length === 0, '全程无未捕获异常 / console.error', errors.slice(0, 5).join(' | '));

@@ -1238,6 +1238,7 @@ function renderView(name, opts) {
   const v = viewFor(name);
   const navId = v.id || (opts && opts.keepNav ? S.view : null);
   if (v.id) S.view = v.id;
+  if (v.id && !(opts && opts.fromPop)) pushView(v.id);   // M4c：canonical 视图切换进历史（兜底详情页不路由）
   const h1 = document.querySelector('.greet h1');
   const dt = document.querySelector('.date');
   if (h1) h1.textContent = (opts && opts.title) || v.greet;
@@ -1268,6 +1269,46 @@ function setData(d) {
   apply();
   saveState();
   return true;
+}
+
+/* ---------------- URL 路由（M4c / R9 / Q40）：?view= 白名单 + pushState / popstate ----------------
+   只管视图；外观参数仍走 #s= 与存档（两套互不迁移）。file:// 下不 pushState（视图随 #s= 存档恢复）。 */
+function pushView(id) {
+  if (!S.booted || location.protocol === 'file:') return;
+  const cid = viewIdFor(id);
+  if (!cid) return;                            // 白名单外不进历史（模块详情等兜底页不路由）
+  try {
+    const url = new URL(location.href);
+    if (url.searchParams.get('view') === cid) return;   // 与当前地址相同不重复入栈
+    url.searchParams.set('view', cid);
+    history.pushState({ view: cid }, '', url);
+  } catch (e) { /* 个别环境禁 pushState：静默，视图仍由存档恢复 */ }
+}
+
+function readViewFromURL() {
+  try {
+    const v = new URLSearchParams(location.search).get('view');
+    return v ? viewIdFor(v) : null;            // 白名单外返回 null → 回存档/默认视图
+  } catch (e) { return null; }
+}
+
+function bindViewRouting() {
+  window.addEventListener('popstate', e => {
+    const id = (e.state && e.state.view) || readViewFromURL() || '';
+    if (viewIdFor(id)) renderView(id, { fromPop: true });
+    else renderView(S.view, { fromPop: true });  // 回到无 ?view= 的入口：保持当前视图，不落盘不推历史
+  });
+  document.getElementById('copyViewBtn')?.addEventListener('click', () => {
+    const cid = viewIdFor(S.view);
+    if (!cid) { toast({ title: '当前不是可分享的视图', tone: 'warning' }); return; }
+    const url = new URL(location.href);
+    url.searchParams.set('view', cid);
+    if (shouldUseHash()) url.search = url.search;   // file://：状态在 #s= 里，一并保留
+    const link = url.toString();
+    const done = () => toast({ title: '已复制视图链接', description: '打开这条链接会直接进入「' + (viewFor(cid).greet || cid) + '」。', tone: 'success' });
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(link).then(done, () => toast({ title: '剪贴板不可用', description: '视图链接未能复制：' + link, tone: 'warning' }));
+    else toast({ title: '剪贴板不可用', description: '视图链接：' + link, tone: 'warning' });
+  });
 }
 
 const SLOT_ROWS = [
@@ -1554,6 +1595,9 @@ function boot() {
   if (window.MonetKitLib) window.MonetKitLib.start(document);   // M4b：DOM 就绪后绑定 toast / 对话框等标准件
 
   loadState();                       // ① 先读回上次保存的状态（URL hash 优先，其次 localStorage）
+  const urlView = readViewFromURL(); // ?view= 白名单路由（M4c）：合法则覆盖存档视图，非法忽略
+  if (urlView) S.view = urlView;
+  bindViewRouting();                 // popstate 回退/前进 + 「复制视图链接」按钮
   // URL 参数同样走净化（M4d / Q27）：非法值丢弃回默认，不再产生 NaN / TypeError / 非法壁纸
   if (q.has('a')) { const v = Number(q.get('a')); if (isFinite(v)) LAYERS.user.params.alpha = clamp(v / 100, 0, 1); }
   if (q.has('blur')) { const v = Number(q.get('blur')); if (isFinite(v)) LAYERS.user.params.blur = clamp(v, 0, 100); }
@@ -1569,6 +1613,7 @@ function boot() {
   buildWalls();
   renderNav();                       // 导航由数据渲染，必须在 renderView 与 bindUI 之前
   buildModules();
+  S.booted = true;                   // 之后 renderView 的视图切换才进历史（M4c；首屏渲染不推历史）
   bindPacks();
   bindUI();
 

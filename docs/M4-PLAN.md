@@ -1,6 +1,6 @@
 # M4 计划：并入 monet-ui-kit + 壳层四件（引擎统一 / 标准件替换 / 路由 / 持久化 / 撤销 / 命令面板）
 
-> 状态：**已确认（2026-12-26），分片施工中**——M4a ✅（88）· M4d ✅（108，Q26–Q28 answered）· M4b ✅（119，alert 归零），剩余 M4c / M4e / M4f。对应 `monet-ui-kit` 侧 PROGRESS 的 M4 行（S1-6 / S2-1 / S2-4 / S3-1 / S3-3 / R9 / R10 / R15）与本仓库 backlog R1 / R4 / R9 / R13 / R15 / R16。
+> 状态：**已确认（2026-12-26），分片施工中**——M4a ✅（88）· M4d ✅（108）· M4b ✅（119，alert 归零）· M4c ✅（126，Q40 answered），剩余 M4e / M4f。对应 `monet-ui-kit` 侧 PROGRESS 的 M4 行（S1-6 / S2-1 / S2-4 / S3-1 / S3-3 / R9 / R10 / R15）与本仓库 backlog R1 / R4 / R9 / R13 / R15 / R16。
 > 完成判据（总）：`npm run check` 全绿（verify + smoke），smoke 87 → 预计 130+；键盘完整走通主路径；撤销 / 恢复可测；ARCHITECTURE / README / DECISIONS / ISSUES 同步。
 
 ## 0. 基线（2026-12-26 实测）
@@ -27,7 +27,7 @@
 - **控件级替换（原生 select/menu → Kit）不在本切片**：87 条 smoke 与 DOM 强耦合，逐条迁移放后半程。
 - 验收：smoke 87 → 全绿 + 新增断言（hook `window.alert` 断言未被调用、导入失败出 error toast、导出出 success toast、确认对话框拦截危险操作）。
 
-### M4c URL 路由白名单（R9 / Q40）
+### M4c URL 路由白名单（R9 / Q40）· ✅ 已完成（2026-12-26，smoke 126）
 - `?view=` 只接受 `MGS_DATA` 的 canonical view id（白名单），非法回退默认视图；pushState / popstate；「复制视图链接」按钮（成功 toast）。
 - 与现有 `#s=` 外观状态 hash **并存**：路由只管视图，不迁参数；file:// 场景沿用 hash 兜底策略。
 - 验收：smoke +N（非法 view 回退、合法切换、浏览器后退恢复、复制链接）。

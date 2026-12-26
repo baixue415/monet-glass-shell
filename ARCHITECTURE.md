@@ -51,6 +51,7 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 | 状态 | `S` `LAYERS` `LAYER_ORDER` | 见上 |
 | 包合并 | `resolveLayers` `syncSnapshot` `syncAll` `setUser` `clearUser` `slotOwner` | 三层叠加、快照派生、写入与清空；取色规则变了自动重取色 |
 | 持久化 | `saveState` `loadState` `stateToHash` `shouldUseHash` `sanitizeState` | localStorage `mgs.state.v2`（http）/ URL `#s=`（file 或存储不可用）；读取顺序 hash → v2 → v1 迁移；写回只发生在用户操作入口（首屏不落盘）；三入口共用 `sanitizeState/sanitizePackDef` 白名单净化（M4d） |
+| 路由 | `pushView` `readViewFromURL` `bindViewRouting`（M4c） | `?view=` 白名单（canonical id）+ pushState/popstate；只管视图、与 `#s=` 并存；file:// 不 pushState；`?view=` 合法覆盖存档视图、非法忽略 |
 | 反馈 | `toast` `confirmAction`（M4b） | Kit toast（success/error/warning，导入失败带重试）；「恢复推荐值 / 清除覆盖」走确认对话框 |
 | 壁纸 | `drawWallpaper` `setWall` | 生成/绘制到离屏 canvas |
 | 取色 | `extractSeed` `ringSeed` `pickCandidates` | 量化 → seed → 候选 |
@@ -114,6 +115,7 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 > 已解决（2026-12-19）：UI 层零测试 → `test/smoke.js` 87 项断言；`file://` 持久化 → 启动读档 + hash 兜底已自动化验证；无版本控制 → git 已接入。
 > 已解决（2026-12-26，M4a）：求解数学单源 `vendor/core.js`（monet-ui-kit core 副本），verify.js 直接引用同一实现；D5 / ISSUES Q17 落地。
 > 已解决（2026-12-26，M4d）：存储 schema v2 + v1 迁移器 + 三入口共用净化；Q26 / Q27 / Q28 落地（见 DECISIONS D13）。
+> 已解决（2026-12-26，M4c）：`?view=` 白名单路由 + pushState/popstate + 复制视图链接；Q40 落地（见 DECISIONS D15）。
 > 已解决（2026-12-26，M4b）：原生 alert 全部下岗（hook 断言 0 次），反馈走 Kit toast、破坏性操作走确认对话框；49 个 `--md-sys-color-*` 随 apply() 写 :root（见 DECISIONS D14）。
 
 ## 七、性能特征
