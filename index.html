@@ -232,5 +232,58 @@
     </div>
   </div>
 </div>
+
+<!-- M5c：导入预检差异表（应用前核对净化后的包 vs 当前覆盖） -->
+<div class="m-dialog" id="dlg-import" data-m-dialog>
+  <div class="m-dialog__backdrop" data-part="backdrop"></div>
+  <div class="m-dialog__positioner" data-part="positioner">
+    <div class="m-dialog__content" data-part="content">
+      <header class="m-dialog__header">
+        <div class="m-dialog__heading">
+          <h2 class="m-dialog__title" data-part="title">导入覆盖包</h2>
+          <p class="m-dialog__desc" data-part="description">导入前先核对差异。</p>
+        </div>
+        <button type="button" class="m-icon-btn" data-part="close-trigger" aria-label="关闭">
+          <span class="m-icon" data-m-icon="x"></span>
+        </button>
+      </header>
+      <div class="imp-list" id="dlgImportBody"></div>
+      <footer class="m-dialog__footer">
+        <button type="button" class="m-btn" data-variant="text" data-m-dialog-close>取消</button>
+        <button type="button" class="m-btn" data-variant="filled" data-m-dialog-confirm id="dlgImportBtn">应用导入</button>
+      </footer>
+    </div>
+  </div>
+</div>
+
+<!-- M5c：快捷键帮助（? 打开） -->
+<div class="m-dialog" id="dlg-help" data-m-dialog>
+  <div class="m-dialog__backdrop" data-part="backdrop"></div>
+  <div class="m-dialog__positioner" data-part="positioner">
+    <div class="m-dialog__content" data-part="content">
+      <header class="m-dialog__header">
+        <div class="m-dialog__heading">
+          <h2 class="m-dialog__title" data-part="title">快捷键</h2>
+          <p class="m-dialog__desc" data-part="description">随时按 ? 回到本表。</p>
+        </div>
+        <button type="button" class="m-icon-btn" data-part="close-trigger" aria-label="关闭">
+          <span class="m-icon" data-m-icon="x"></span>
+        </button>
+      </header>
+      <ul class="help-list">
+        <li><kbd>Ctrl Z</kbd><span>撤销外观改动</span></li>
+        <li><kbd>Ctrl Shift Z</kbd><span>重做外观改动（Ctrl Y 同效）</span></li>
+        <li><kbd>Ctrl K</kbd><span>聚焦命令框</span></li>
+        <li><kbd>Ctrl ,</kbd><span>打开外观与皮肤设置</span></li>
+        <li><kbd>Space</kbd><span>按住：临时对比极简档（松开还原）</span></li>
+        <li><kbd>Esc</kbd><span>关闭对话框 / 面板</span></li>
+        <li><kbd>?</kbd><span>打开本帮助</span></li>
+      </ul>
+      <footer class="m-dialog__footer">
+        <button type="button" class="m-btn" data-variant="text" data-m-dialog-close>关闭</button>
+      </footer>
+    </div>
+  </div>
+</div>
 </body>
 </html>

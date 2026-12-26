@@ -121,6 +121,7 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 > 已解决（2026-12-26，M4c）：`?view=` 白名单路由 + pushState/popstate + 复制视图链接；Q40 落地（见 DECISIONS D15）。
 > 已解决（2026-12-26，M4e）：外观撤销栈（快照双栈 + 拖动合并 + 键盘）；Q36 的「破坏性不可逆 / 无撤销」部分落地（见 DECISIONS D16）。
 > 已解决（2026-12-26，M5b）：跨标签同步 + 恢复横幅（rev 对账 + BroadcastChannel/storage 双通道 + focus 兜底）；Q41 落地（见 DECISIONS D19）。
+> 已解决（2026-12-26，M5c）：导入预检差异表（净化后对比 + 可撤销导入）/ 导出文件下载 / `?` 快捷键帮助；Q26、Q36 残留全部关闭（见 DECISIONS D20）。
 > 已解决（2026-12-26，M4b）：原生 alert 全部下岗（hook 断言 0 次），反馈走 Kit toast、破坏性操作走确认对话框；49 个 `--md-sys-color-*` 随 apply() 写 :root（见 DECISIONS D14）。
 
 ## 七、性能特征

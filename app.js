@@ -1061,6 +1061,8 @@ function bindUI() {
     pendingConfirm = null;
     if (fn) fn();
   });
+  // M5c：导入预检对话框「应用导入」（取消/关闭不动文件）
+  document.getElementById('dlg-import')?.addEventListener('m-confirm', () => applyImportedPack());
 
   // M4e：Ctrl+Z 撤销 / Ctrl+Shift+Z（或 Ctrl+Y）重做；文本输入里交给原生撤销
   document.addEventListener('keydown', e => {
@@ -1082,6 +1084,13 @@ function bindUI() {
       e.preventDefault();
       const i = document.getElementById('cmdInput');
       if (i) i.focus();
+    }
+    // M5c：? 打开快捷键帮助（输入态不劫持——文本框里的 ? 是字符）
+    if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const ae = document.activeElement;
+      const tag = ae && ae.tagName;
+      const typing = ae && ((tag === 'INPUT' && ae.type !== 'range') || tag === 'TEXTAREA' || tag === 'SELECT' || ae.isContentEditable);
+      if (!typing) { e.preventDefault(); window.MonetKitLib?.openDialog('dlg-help'); }
     }
     if (e.key === 'Escape' && !document.getElementById('settings').hidden) closeSettings();
     // 按住空格：临时套用极简档，松开还原（不动任何包）
@@ -1218,7 +1227,7 @@ function closeSettings() {
   requestAnimationFrame(() => { apply(); });
 }
 
-function exportPack() {
+function exportPack(mode) {
   // 导出的是「差异层」，不是解析后的全量值——这样它才能叠在别人的包上面
   const pack = {
     version: '.2',
@@ -1235,11 +1244,31 @@ function exportPack() {
     _note: '未出现的字段表示「不覆盖，继承下一层」'
   };
   const txt = JSON.stringify(pack, null, 2);
-  // M4b（Q36）：导出反馈走 Kit toast，不再用原生 alert
-  navigator.clipboard?.writeText(txt).then(
-    () => toast({ title: '覆盖包已复制到剪贴板', description: 'JSON 已就绪，可保存为 .pack 文件再导入。', tone: 'success' }),
-    () => toast({ title: '剪贴板不可用', description: '覆盖包未能复制（权限被拒绝）。', tone: 'warning' })
-  );
+  // M5c（R11）：默认直接下载 .pack 文件（可靠产物，可再导入/分享）；剪贴板保留为 copy 模式与下载失败兜底
+  if (mode === 'copy') {
+    navigator.clipboard?.writeText(txt).then(
+      () => toast({ title: '覆盖包已复制到剪贴板', description: 'JSON 已就绪，可保存为 .pack 文件再导入。', tone: 'success' }),
+      () => toast({ title: '剪贴板不可用', description: '覆盖包未能复制（权限被拒绝）。', tone: 'warning' })
+    );
+    return;
+  }
+  try {
+    const blob = new Blob([txt], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'my-overrides.pack';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e2) { /* 释放失败不影响 */ } }, 2000);
+    toast({ title: '覆盖包已下载', description: 'my-overrides.pack · 可再导入或分享；剪贴板版在命令面板「复制覆盖包 JSON」。', tone: 'success' });
+  } catch (e) {
+    navigator.clipboard?.writeText(txt).then(
+      () => toast({ title: '下载失败，已复制到剪贴板', description: 'JSON 已就绪，可手动保存为 .pack 文件。', tone: 'warning' }),
+      () => toast({ title: '导出失败', description: '下载与剪贴板都不可用：' + (e && e.message || e), tone: 'error' })
+    );
+  }
 }
 
 /* ---------------- 主界面模块 ---------------- */
@@ -1473,6 +1502,9 @@ function userSnapshot() {
   return JSON.parse(JSON.stringify({
     params: u.params || {}, slots: u.slots || {},
     mode: u.mode || null, seedMode: u.seedMode || null, manualSeed: u.manualSeed || 0,
+    // M5c：撤销单元扩展到包层清单——「撤销导入」要能整包移除（旧快照没有这两个字段 → 还原时保持现状）
+    order: LAYER_ORDER.slice(),
+    customs: LAYER_ORDER.filter(id => id.indexOf('imp') === 0).map(id => LAYERS[id]),
   }));
 }
 
@@ -1483,6 +1515,16 @@ function applyUserSnapshot(s) {
   LAYERS.user.mode = s.mode;
   LAYERS.user.seedMode = s.seedMode;
   LAYERS.user.manualSeed = s.manualSeed;
+  // M5c：恢复导入层清单（导入可撤销；旧快照没有 order/customs → 不动层）
+  if (Array.isArray(s.order) && Array.isArray(s.customs)) {
+    const keep = {};
+    s.customs.forEach(pk => { if (pk && pk.id) keep[pk.id] = pk; });
+    Object.keys(LAYERS).forEach(id => { if (id.indexOf('imp') === 0 && !keep[id]) delete LAYERS[id]; });
+    Object.keys(keep).forEach(id => { LAYERS[id] = Object.assign({ builtin: false, enabled: true }, keep[id]); });
+    const valid = s.order.filter(id => LAYERS[id]);
+    LAYER_ORDER.forEach(id => { if (LAYERS[id] && valid.indexOf(id) < 0) valid.push(id); });   // 只补还存在的层（已撤销的导入不能回魂）
+    LAYER_ORDER = valid.filter((id, i) => valid.indexOf(id) === i);   // 去重
+  }
   const pm = S.seedMode, pn = S.manualSeed;
   syncSnapshot();
   if (seedRuleChanged(pm, pn)) buildPal(extractSeed());   // 取色规则随快照变化时重取色
@@ -1553,7 +1595,9 @@ function commandList() {
     });
   });
   cmds.push({ id: 'settings', icon: 'sliders', label: '打开外观与皮肤设置', run: () => openSettings() });
-  cmds.push({ id: 'export', icon: 'doc', label: '导出覆盖包到剪贴板', run: () => exportPack() });
+  cmds.push({ id: 'export', icon: 'doc', label: '导出覆盖包（下载 .pack 文件）', run: () => exportPack() });
+  cmds.push({ id: 'copy-pack', icon: 'doc', label: '复制覆盖包 JSON（剪贴板）', run: () => exportPack('copy') });
+  cmds.push({ id: 'help', icon: 'list', label: '快捷键帮助（?）', run: () => window.MonetKitLib?.openDialog('dlg-help') });
   return cmds;
 }
 
@@ -1762,12 +1806,90 @@ function importPack(file) {
     }
     pk.builtin = false;
     pk.enabled = true;
-    LAYERS[id] = pk;
-    LAYER_ORDER.splice(1, 0, id);   // 插在「我的覆盖」下面，排在软件包上面
-    syncAll();
-    saveState();
+    openImportPreview(pk, d);   // M5c：先出差异表，应用后才落层（导入可撤销）
   };
   r.readAsText(file);
+}
+
+/* ---------------- M5c：导入预检差异表（R11 / Q26·Q36 残留收口） ----------------
+   导入 .pack 不再直接生效：先弹差异表（净化后的包 vs 当前覆盖），「应用」才落层并入撤销栈。
+   对比的是**净化后**的值——把将被丢弃的非法字段也展示出来只会误导（M5-PLAN D4）。 */
+let pendingImport = null;
+
+function fmtVal(v) {
+  if (v === null || v === undefined) return '—';
+  if (typeof v === 'number') return String(Math.round(v * 1000) / 1000);
+  return String(v);
+}
+
+// 包里会被 sanitize 丢弃的字段数（未知参数/槽、非法 mode/seedMode）
+function importDroppedCount(raw, pk) {
+  let n = 0;
+  Object.keys(raw.params || {}).forEach(k => { if (!(k in (pk.params || {}))) n++; });
+  Object.keys(raw.slots || {}).forEach(k => { if (!(k in (pk.slots || {}))) n++; });
+  if (raw.mode !== undefined && raw.mode !== null && !pk.mode) n++;
+  if (raw.seedMode !== undefined && raw.seedMode !== null && !pk.seedMode) n++;
+  return n;
+}
+
+// 差异行：包插在「我的覆盖」之下——user 没覆盖的字段才生效；被遮蔽的字段如实标注
+function importPreviewRows(pk) {
+  const rows = [];
+  const user = LAYERS.user;
+  Object.keys(pk.params || {}).forEach(k => {
+    if (user.params && user.params[k] !== undefined) {
+      rows.push({ k, text: '被「我的覆盖」遮蔽（当前 ' + fmtVal(user.params[k]) + '，导入后不生效）', shadow: true });
+      return;
+    }
+    if (pk.params[k] !== S.params[k]) rows.push({ k, from: fmtVal(S.params[k]), to: fmtVal(pk.params[k]) });
+  });
+  Object.keys(pk.slots || {}).forEach(k => {
+    if (user.slots && user.slots[k] !== undefined) {
+      rows.push({ k: '槽 ' + k, text: '被「我的覆盖」遮蔽（当前 ' + fmtVal(user.slots[k]) + '，导入后不生效）', shadow: true });
+      return;
+    }
+    if (pk.slots[k] !== S.slots[k]) rows.push({ k: '槽 ' + k, from: fmtVal(S.slots[k]), to: fmtVal(pk.slots[k]) });
+  });
+  if (pk.mode) {
+    if (user.mode) rows.push({ k: '明暗', text: '被「我的覆盖」遮蔽（当前 ' + user.mode + '，导入后不生效）', shadow: true });
+    else if (pk.mode !== S.mode) rows.push({ k: '明暗', from: S.mode, to: pk.mode });
+  }
+  if (pk.seedMode) {
+    if (user.seedMode) rows.push({ k: '取色', text: '被「我的覆盖」遮蔽（当前 ' + user.seedMode + '，导入后不生效）', shadow: true });
+    else if (pk.seedMode !== S.seedMode || (pk.seedMode === 'manual' && pk.manualSeed !== S.manualSeed)) {
+      rows.push({ k: '取色', from: S.seedMode === 'manual' ? 'manual ' + fmtVal(S.manualSeed) : S.seedMode,
+                  to: pk.seedMode === 'manual' ? 'manual ' + fmtVal(pk.manualSeed) : pk.seedMode });
+    }
+  }
+  return rows;
+}
+
+function openImportPreview(pk, raw) {
+  const dlg = document.getElementById('dlg-import');
+  if (!dlg || !window.MonetKitLib) { applyImportedPack(pk); return; }   // 兜底：无 Kit 时直接导入，不阻塞功能
+  const dropped = importDroppedCount(raw, pk);
+  const rows = importPreviewRows(pk);
+  dlg.querySelector('[data-part="description"]').textContent =
+    (pk.name || '未命名包') + (dropped ? ' · 将忽略 ' + dropped + ' 个未知/非法字段' : ' · 全部字段合法');
+  dlg.querySelector('#dlgImportBody').innerHTML = rows.length
+    ? rows.map(r => r.shadow
+        ? '<div class="imp-row shadowed"><span class="imp-k">' + esc(r.k) + '</span><span class="imp-note">' + esc(r.text) + '</span></div>'
+        : '<div class="imp-row"><span class="imp-k">' + esc(r.k) + '</span><span class="imp-c">' + esc(r.from) + '</span><span class="imp-arrow">→</span><span class="imp-n">' + esc(r.to) + '</span></div>').join('')
+    : '<div class="imp-row"><span class="imp-note">这个包不会改变当前外观（字段一致或全部被遮蔽），导入后仅作为一层记录保留。</span></div>';
+  pendingImport = pk;
+  window.MonetKitLib.openDialog('dlg-import');
+}
+
+function applyImportedPack(pk) {
+  pk = pk || pendingImport;
+  if (!pk) return;
+  pendingImport = null;
+  intentUndo('import');                 // M5c：导入入撤销栈（Ctrl+Z 整包回退，含层清单）
+  LAYERS[pk.id] = pk;
+  LAYER_ORDER.splice(1, 0, pk.id);      // 插在「我的覆盖」下面，排在软件包上面
+  syncAll();
+  saveState();
+  toast({ title: '已导入包 · ' + (pk.name || pk.id), description: 'Ctrl+Z 可撤销导入。', tone: 'success' });
 }
 
 function bindPacks() {

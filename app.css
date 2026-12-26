@@ -621,3 +621,18 @@ body.light .pack.on .dot{background:var(--primary)}
 #syncBanner{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:40;width:min(92vw,560px)}
 #syncBanner[hidden]{display:none!important}
 #syncBanner .m-alert{box-shadow:var(--shadow)}
+
+/* ---------- M5c：导入预检差异表 / 快捷键帮助 ---------- */
+.imp-list{max-height:260px;overflow:auto;margin:0 0 var(--m-space-3,12px);border:1px solid var(--line);border-radius:8px}
+.imp-row{display:flex;gap:8px;align-items:baseline;padding:6px 10px;border-bottom:1px solid var(--line);font-size:12px;line-height:1.5}
+.imp-row:last-child{border-bottom:0}
+.imp-row .imp-k{min-width:72px;flex:none;font-weight:600;color:var(--fg)}
+.imp-row .imp-c{color:var(--fg3)}
+.imp-row .imp-arrow{color:var(--fg3)}
+.imp-row .imp-n{color:var(--fg)}
+.imp-row.shadowed .imp-k{color:var(--fg3);font-weight:500}
+.imp-row .imp-note{color:var(--fg3);font-style:italic}
+.help-list{margin:0 0 var(--m-space-3,12px);padding:0;list-style:none;font-size:12.5px}
+.help-list li{display:flex;gap:12px;align-items:baseline;padding:6px 2px;border-bottom:1px solid var(--line)}
+.help-list li:last-child{border-bottom:0}
+.help-list kbd{flex:none;min-width:88px;text-align:center}

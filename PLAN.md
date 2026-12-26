@@ -94,4 +94,6 @@
 |----|------|------------------|------|------|
 | T17 | M5a 测试分层（R16）：`test/expect.js` 推导层 + smoke 期望值改推导 + 换演示数据用例 | `npm run check` 全绿：verify 5,279 ✓、smoke 146 → **150**；**换数据实验**：替换 demo-data.js（宿主壳/7卡）+ 重建 → 150 全绿、一行测试不改；Q31 answered | done | CHANGELOG「2026-12-26 · M5a」；DECISIONS D18；ISSUES Q31 |
 | T18 | M5b 跨标签同步（R10）：rev/savedAt + BroadcastChannel/storage 双通道 + focus 对账 + 恢复横幅 | `npm run check` 全绿：verify 5,279 ✓、smoke 150 → **160**（+10：落盘广播 / 横幅不覆盖 / 采用对齐不回写 / 保持静默与再提示 / 过期忽略 / focus 兜底 / 横幅不随视图丢 / file:// 对账）；Q41 answered | done | CHANGELOG「2026-12-26 · M5b」；DECISIONS D19；ISSUES Q41 |
-| T19 | M5c 导入预检 / 导出下载 / 快捷键帮助（R11）：Kit 差异表 + intentUndo('import') + a[download] + `?` 帮助 | 导入先见差异再应用且可撤销；导出产出可再导入文件；Q26/Q36 残留收口；收口升 0.2.0 | pending | — |
+| T19 | M5c 导入预检 / 导出下载 / 快捷键帮助（R11）：Kit 差异表 + intentUndo('import') + a[download] + `?` 帮助 | `npm run check` 全绿：verify 5,279 ✓、smoke 160 → **174**（下载产物往返 / 差异表取消与应用 / 撤销整包回退 / 忽略标注 / `?` 三态 / 两条新命令）；Q26/Q36 残留关闭；shell 0.2.0 | done | CHANGELOG「v0.2.0 · M5c + M5 收口」；DECISIONS D20；ISSUES Q26/Q36 |
+
+> **阶段四收口（2026-12-26）**：M5a/M5b/M5c 全部完成——backlog 的 A 级与 B 级需求全部落地或有明确 N/A 理由（R12 i18n N/A、R14 完整故障注入暂缓）。backlog R10/R11/R16 状态见上方候选表。 |

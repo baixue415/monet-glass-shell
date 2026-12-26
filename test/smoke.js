@@ -81,6 +81,14 @@ function eq(actual, expected, name) {
     await cdp.send('DOM.setFileInputFiles', { files: [file], nodeId: node.nodeId });
     await sleep(600);
   }
+  // M5c：导入现在先出预检差异表——成功路径测试都要点「应用导入」
+  async function confirmImport() {
+    const st = await cdp.eval(`document.getElementById('dlg-import')?.dataset.state || 'none'`);
+    if (st === 'open') {
+      await cdp.eval(`document.getElementById('dlgImportBtn').click()`);
+      await sleep(400);
+    }
+  }
   const tmpFiles = [];
 
   try {
@@ -369,11 +377,13 @@ function eq(actual, expected, name) {
     tmpFiles.push(packA, packEvil);
     fs.writeFileSync(packA, JSON.stringify({ version: '.2', name: '手选种子包', seedMode: 'manual', manualSeed: '#c8a0c0', params: { alpha: 0.85 }, slots: { card: -0.05 } }));
     await importFile(packA);
+    await confirmImport();
     const imp = await cdp.eval(`(() => { const s = __glass.state; const ls = JSON.parse(localStorage.getItem('mgs.state.v2')); return { seedMode: s.seedMode, manualSeed: s.manualSeed, seed: s.seed, alpha: s.params.alpha, card: s.slots.card, packs: [...document.querySelectorAll('#packList .pack .nm')].map(n => n.textContent), custom: ls.custom && ls.custom.length, order: ls.order }; })()`);
     ok(imp.seedMode === 'manual' && imp.manualSeed === 0xffc8a0c0 && imp.seed === 0xffc8a0c0, '导入带 manualSeed 的包生效（Q10）', JSON.stringify({ seedMode: imp.seedMode, manualSeed: imp.manualSeed, seed: imp.seed }));
     ok(imp.alpha === 0.85 && Math.abs(imp.card + 0.05) < 1e-9, '导入包 params/slots 生效', JSON.stringify({ alpha: imp.alpha, card: imp.card }));
     ok(imp.packs[1] === '手选种子包' && imp.custom >= 1 && imp.order[1] && imp.order[1].indexOf('imp') === 0, '包插在 user 之下、app 之上并随存档持久化', JSON.stringify(imp.order));
     await importFile(path.join(ROOT, 'example-high-contrast.pack'));
+    await confirmImport();
     const imp2 = await cdp.eval(`({ packs: [...document.querySelectorAll('#packList .pack')].map(p => p.dataset.layer), alpha: __glass.state.params.alpha, blur: __glass.state.params.blur, covers: [...document.querySelectorAll('#coverList .cover')].map(c => c.querySelector('.mono').textContent + '<-' + c.querySelector('.src').textContent) })`);
     eq(imp2.packs.length, 5, '再导入示例包：共 5 个包（user + 2 imp + app + base）');
     ok(imp2.alpha === 0.92 && imp2.blur === 6, '示例包参数生效（alpha .92 / blur 6）', JSON.stringify({ a: imp2.alpha, b: imp2.blur }));
@@ -385,6 +395,7 @@ function eq(actual, expected, name) {
     ok(imp3.alpha === 0.92 && imp3.blur === 6 && imp3.packs.length === 2, '刷新后两个导入包都恢复', JSON.stringify(imp3));
     fs.writeFileSync(packEvil, JSON.stringify({ name: '<img src=x onerror="window.__xss=1">', params: { alpha: 0.7 } }));
     await importFile(packEvil);
+    await confirmImport();
     const xss = await cdp.eval(`({ xss: !!window.__xss, img: !!document.querySelector('#packList img'), first: [...document.querySelectorAll('#packList .nm')].map(n => n.textContent)[1] })`);
     ok(!xss.xss && !xss.img && xss.first.indexOf('<img') === 0, '恶意包名按文本转义、不执行（XSS 防护）', JSON.stringify(xss));
 
@@ -395,6 +406,7 @@ function eq(actual, expected, name) {
     tmpFiles.push(packBad);
     fs.writeFileSync(packBad, JSON.stringify({ name: '越界包', version: '9'.repeat(30), mode: 'weird', seedMode: 'weird', manualSeed: 'nope', params: { alpha: 'x', shadow: 1.5, bogus: 2 }, slots: { rail: 9, oops: 3 } }));
     await importFile(packBad);
+    await confirmImport();
     const pkChk = await cdp.eval(`(() => {
       const s = __glass.state;
       const ls = JSON.parse(localStorage.getItem('mgs.state.v2') || '{}');
@@ -773,6 +785,86 @@ function eq(actual, expected, name) {
     ok(sG === true, 'M5b：横幅不随视图切换丢失（切视图的落盘也不回弹横幅）');
     await cdp.eval(`document.querySelector('#syncBanner [data-sync-keep]').click()`);
     await sleep(150);
+
+    /* ---------- M5c：导入预检 / 导出下载 / 快捷键帮助（R11，Q26·Q36 残留收口） ---------- */
+    console.log('\n[14f] M5c 导入预检与导出下载');
+    await fresh();
+    // A. 导出 → 下载产物可再导入（stub anchor click 捕获 blob URL，读回内容写盘）
+    await cdp.eval(`__glass.setUser('params', 'alpha', 0.42)`);
+    await sleep(200);
+    await cdp.eval(`(() => { window.__dl = null; HTMLAnchorElement.prototype.click = function () { window.__dl = { href: this.href, download: this.download }; }; })()`);
+    await cdp.eval(`document.getElementById('exportBtn').click()`);
+    await sleep(450);
+    const eA = await cdp.eval(`(() => { const t = document.querySelector('.m-toast'); return { dl: window.__dl, toast: t && t.dataset.tone, title: t && t.querySelector('.m-toast__title')?.textContent }; })()`);
+    ok(eA.dl && eA.dl.download === 'my-overrides.pack' && eA.toast === 'success' && eA.title === '覆盖包已下载', 'M5c：导出直接下载 .pack（文件名 + success toast）', JSON.stringify(eA));
+    const packTxt = await cdp.eval(`fetch(${JSON.stringify(eA.dl.href)}).then(r => r.text())`);
+    const packObj = JSON.parse(packTxt);
+    ok(packObj.name === '我的覆盖' && packObj.params.alpha === 0.42, 'M5c：下载内容为合法覆盖包 JSON（差异层，alpha 0.42）');
+    const dlFile = path.join(os.tmpdir(), 'mgs-smoke-dl-' + process.pid + '.pack');
+    tmpFiles.push(dlFile);
+    fs.writeFileSync(dlFile, packTxt);
+    // B. 往返：清掉覆盖 → 导入下载的文件 → 差异表 → 取消不生效 → 再导入 → 应用 → 可撤销可重做
+    await cdp.eval(`document.querySelector('#packList .clr[data-act="clear"]').click()`);
+    await sleep(250);
+    await cdp.eval(`document.getElementById('dlgConfirmBtn').click()`);
+    await sleep(300);
+    eq(await cdp.eval(`__glass.state.params.alpha`), 0.78, '前置：清除覆盖后回默认 0.78');
+    await importFile(dlFile);
+    const pv = await cdp.eval(`(() => { const d = document.getElementById('dlg-import'); return { open: d.dataset.state === 'open', desc: d.querySelector('[data-part="description"]').textContent, rows: [...d.querySelectorAll('.imp-row')].map(r => r.textContent.trim()), alpha: __glass.state.params.alpha }; })()`);
+    ok(pv.open === true && pv.rows.join(' ').includes('alpha') && pv.rows.join(' ').includes('0.42') && pv.alpha === 0.78, 'M5c：导入先出差异表（0.78 → 0.42），未应用前状态不变', JSON.stringify(pv));
+    await cdp.eval(`document.querySelector('#dlg-import [data-m-dialog-close]').click()`);
+    await sleep(250);
+    const pv2 = await cdp.eval(`(() => ({ closed: document.getElementById('dlg-import').dataset.state === 'closed', alpha: __glass.state.params.alpha, packs: __glass.layerOrder().filter(id => id.indexOf('imp') === 0).length }))()`);
+    ok(pv2.closed === true && pv2.alpha === 0.78 && pv2.packs === 0, 'M5c：取消导入不落层', JSON.stringify(pv2));
+    await importFile(dlFile);
+    await sleep(300);
+    await cdp.eval(`document.getElementById('dlgImportBtn').click()`);
+    await sleep(400);
+    const pv3 = await cdp.eval(`(() => { const t = document.querySelector('.m-toast'); return { alpha: __glass.state.params.alpha, packs: __glass.layerOrder().filter(id => id.indexOf('imp') === 0).length, toast: t && t.dataset.tone, title: t && t.querySelector('.m-toast__title')?.textContent }; })()`);
+    ok(pv3.alpha === 0.42 && pv3.packs === 1 && pv3.toast === 'success' && (pv3.title || '').includes('已导入包'), 'M5c：应用导入 → 参数生效 + 层落 + success toast', JSON.stringify(pv3));
+    await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }))`);
+    await sleep(300);
+    const pv4 = await cdp.eval(`(() => ({ alpha: __glass.state.params.alpha, packs: __glass.layerOrder().filter(id => id.indexOf('imp') === 0).length }))()`);
+    ok(pv4.alpha === 0.78 && pv4.packs === 0, 'M5c：Ctrl+Z 撤销导入（整包回退，含层清单）', JSON.stringify(pv4));
+    await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }))`);
+    await sleep(300);
+    const pv5 = await cdp.eval(`(() => ({ alpha: __glass.state.params.alpha, packs: __glass.layerOrder().filter(id => id.indexOf('imp') === 0).length }))()`);
+    ok(pv5.alpha === 0.42 && pv5.packs === 1, 'M5c：Ctrl+Shift+Z 重做导入', JSON.stringify(pv5));
+    // C. 未知字段标注（Q26 收口）
+    const packBad2 = path.join(os.tmpdir(), 'mgs-smoke-badpack2-' + process.pid + '.pack');
+    tmpFiles.push(packBad2);
+    fs.writeFileSync(packBad2, JSON.stringify({ name: '越界包二', params: { alpha: 0.6, bogus: 2 }, slots: { rail: 9, oops: 3 } }));
+    await importFile(packBad2);
+    const pv6 = await cdp.eval(`(() => { const d = document.getElementById('dlg-import'); return { open: d.dataset.state === 'open', desc: d.querySelector('[data-part="description"]').textContent, rows: d.querySelectorAll('.imp-row').length }; })()`);
+    ok(pv6.open === true && pv6.desc.includes('将忽略 2 个未知/非法字段') && pv6.rows >= 1, 'M5c：预检标注将忽略的未知字段数', JSON.stringify(pv6));
+    await cdp.eval(`document.getElementById('dlgImportBtn').click()`);
+    await sleep(350);
+    // D. ? 快捷键帮助
+    await fresh();
+    await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }))`);
+    await sleep(250);
+    const h1 = await cdp.eval(`(() => ({ open: document.getElementById('dlg-help').dataset.state === 'open', rows: document.querySelectorAll('#dlg-help .help-list li').length }))()`);
+    ok(h1.open === true && h1.rows >= 7, 'M5c：? 打开快捷键帮助（撤销/命令/对比/帮助齐全）', JSON.stringify(h1));
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.focus(); i.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true })); })()`);
+    await sleep(200);
+    ok(await cdp.eval(`document.getElementById('dlg-help').dataset.state`) === 'open', 'M5c：文本框聚焦时 ? 不被劫持（输入的是字符）');
+    await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
+    await sleep(250);
+    ok(await cdp.eval(`document.getElementById('dlg-help').dataset.state`) === 'closed', 'M5c：Esc 关闭帮助对话框');
+    // E. 命令面板：复制覆盖包 JSON / 快捷键帮助命令
+    await cdp.eval(`navigator.clipboard.writeText = t => { window.__copied2 = t; return Promise.resolve(); }; window.__copied2 = null;`);
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.focus(); i.value = '复制覆盖包'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(200);
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); })()`);
+    await sleep(400);
+    const cECopy = await cdp.eval(`(() => { const t = document.querySelector('.m-toast'); let isJson = false; try { isJson = JSON.parse(window.__copied2).name === '我的覆盖'; } catch (e) {} return { len: (window.__copied2 || '').length, isJson, toast: t && t.dataset.tone, title: t && t.querySelector('.m-toast__title')?.textContent }; })()`);
+    ok(cECopy.len > 10 && cECopy.isJson && cECopy.toast === 'success', 'M5c：命令「复制覆盖包 JSON」→ 剪贴板拿到合法包 JSON', JSON.stringify(cECopy));
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.focus(); i.value = '快捷键帮助'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(200);
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); })()`);
+    await sleep(300);
+    ok(await cdp.eval(`document.getElementById('dlg-help').dataset.state`) === 'open', 'M5c：命令「快捷键帮助」打开帮助对话框');
+    await fresh();
 
     // ================= 13. 全程异常汇总 =================
     console.log('\n[13] 运行期异常');
