@@ -471,7 +471,7 @@ body.light .rail-skin{color:color-mix(in srgb, var(--fg) 46%, transparent)}
 
 /* 按住空格的极简档对比提示 */
 body.comparing::before{
-  content:"极简档预览 · 松开空格还原";
+  content: var(--compare-tip, "极简档预览 · 松开空格还原");
   position:fixed;top:56px;right:16px;z-index:60;
   padding:6px 11px;border-radius:8px;
   font-size:11px;letter-spacing:.2px;

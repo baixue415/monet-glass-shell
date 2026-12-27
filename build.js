@@ -20,6 +20,7 @@ const data = read('demo-data.js');
 const js = read('app.js');
 const mcu = read('mcu.iife.js');
 const corejs = read('vendor/core.js');
+const i18njs = read('i18n.js');
 const kitjs = read('vendor/monet-kit.js');
 const tokencss = read('vendor/tokens.css');
 const kitcss = read('vendor/kit.css');
@@ -32,9 +33,10 @@ html = inject(html, '<script src="mcu.iife.js"></script>', '<script>\n' + safe(m
 html = inject(html, '<script src="demo-data.js"></script>', '<script>\n' + safe(data) + '\n</script>', 'demo-data.js');
 html = inject(html, '<script src="vendor/core.js"></script>', '<script>\n' + safe(corejs) + '\n</script>', 'vendor/core.js');
 html = inject(html, '<script src="vendor/monet-kit.js"></script>', '<script>\n' + safe(kitjs) + '\n</script>', 'vendor/monet-kit.js');
+html = inject(html, '<script src="i18n.js"></script>', '<script>\n' + safe(i18njs) + '\n</script>', 'i18n.js');
 html = inject(html, '<script src="app.js"></script>', '<script>\n' + safe(js) + '\n</script>', 'app.js');
 
-if (/href="app\.css"|src="app\.js"|src="mcu\.iife\.js"|src="demo-data\.js"|src="vendor\/core\.js"|src="vendor\/monet-kit\.js"|href="vendor\/(tokens|kit)\.css"/.test(html)) {
+if (/href="app\.css"|src="app\.js"|src="i18n\.js"|src="mcu\.iife\.js"|src="demo-data\.js"|src="vendor\/core\.js"|src="vendor\/monet-kit\.js"|href="vendor\/(tokens|kit)\.css"/.test(html)) {
   console.error('✗ 内联失败：仍有外链引用');
   process.exit(1);
 }

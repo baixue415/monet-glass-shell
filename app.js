@@ -5,11 +5,11 @@
 (() => {
 'use strict';
 const M = window.MCU;
-if (!M) { document.body.innerHTML = '<pre style="padding:40px;color:#f66">MCU 未加载</pre>'; return; }
+if (!M) { document.body.innerHTML = '<pre style="padding:40px;color:#f66">' + I18N.t('err.mcu') + '</pre>'; return; }
 
 /* ---------------- 基础色彩工具（M4a：单源来自 vendor/core.js，本地不再实现） ---------------- */
 const CORE = window.MGS_CORE;
-if (!CORE) { document.body.innerHTML = '<pre style="padding:40px;color:#f66">MGS core（vendor/core.js）未加载</pre>'; return; }
+if (!CORE) { document.body.innerHTML = '<pre style="padding:40px;color:#f66">' + I18N.t('err.core') + '</pre>'; return; }
 const { clamp, lin, lum, contrast, argbToRgb, rgbToArgb, toHex, hexToRgb, mix, rgba,
   TARGET_CR, slotAlpha, TONES, LIGHT_TONES, coverRect, sampleFromData } = CORE;
 // 任何来自外部（导入的包、用户输入、后端数据）的字符串进 innerHTML 前都要过这里
@@ -49,10 +49,10 @@ let pendingConfirm = null;
 function confirmAction(opts) {
   const dlg = document.getElementById('dlg-confirm');
   if (!dlg || !window.MonetKitLib) { opts.onConfirm(); return; }   // 兜底：无 Kit 时直接执行，不阻塞功能
-  dlg.querySelector('[data-part="title"]').textContent = opts.title || '确认操作';
+  dlg.querySelector('[data-part="title"]').textContent = opts.title || I18N.t('dlg.confirm.title');
   dlg.querySelector('[data-part="description"]').textContent = opts.desc || '';
   const btn = dlg.querySelector('#dlgConfirmBtn');
-  btn.textContent = opts.confirmText || '确认';
+  btn.textContent = opts.confirmText || I18N.t('dlg.confirm.ok');
   btn.dataset.variant = opts.danger === false ? 'filled' : 'danger';
   pendingConfirm = opts.onConfirm;
   window.MonetKitLib.openDialog('dlg-confirm');
@@ -67,7 +67,7 @@ const S = {
   comparing: false,
   seedMode: 'ring',
   view: '概览',
-  page: '外观',
+  page: 'appearance',
   manualSeed: 0,
   rev: 0,          // M5b：存档版本号，跨标签据此判断谁更新
   savedAt: null,   // M5b：最近一次写入时间戳（横幅显示 HH:mm）
@@ -316,6 +316,8 @@ function sanitizeState(d) {
   // M5b：跨标签同步的版本号与时间戳（旧档没有 → rev 0；非法值丢弃）
   out.rev = Number.isFinite(+d.rev) ? Math.max(0, Math.floor(+d.rev)) : 0;
   if (Number.isFinite(+d.savedAt)) out.savedAt = +d.savedAt;
+  // R12：语言偏好（枚举校验——字典里有的语言才放行）
+  if (typeof d.lang === 'string' && I18N.languages().indexOf(d.lang) >= 0) out.lang = d.lang;
   return out;
 }
 
@@ -375,7 +377,8 @@ function saveState() {
       enabled: { app: LAYERS.app.enabled !== false, base: true },
       auto: S.auto,
       wall: S.img ? null : S.wall,
-      view: S.view || '概览'
+      view: S.view || '概览',
+      lang: I18N.lang()
     };
     // M5b：每次写入自增版本号——跨标签按 rev 判断谁更新；savedAt 供横幅显示 HH:mm
     S.rev = (S.rev || 0) + 1;
@@ -430,6 +433,7 @@ function applySanitizedState(st) {
   if (st.view) S.view = st.view;
   if (st.rev) S.rev = st.rev;          // M5b：以存档里的版本号为准
   if (st.savedAt) S.savedAt = st.savedAt;
+  if (st.lang) S.lang = st.lang;   // R12：存档语言（boot 时由 I18N.init 统一应用）
 }
 
 /* ---------------- M5b：跨标签同步（R10 / Q41） ----------------
@@ -462,7 +466,7 @@ function showSyncBanner(rev, at) {
   const el = syncBannerEl_();
   if (!el) return;
   const title = el.querySelector('.m-alert__title');
-  if (title) title.textContent = '另一窗口已更新外观（' + fmtClock(at || Date.now()) + '）';
+  if (title) title.textContent = I18N.t('banner.titleAt', { time: fmtClock(at || Date.now()) });
   el.hidden = false;
   el.__pendingRev = rev;
 }
@@ -494,8 +498,8 @@ function adoptRemoteState(rev) {
   syncAll();                           // 重建运行时快照（S.params/slots）并重求解
   hideSyncBanner();
   toast({
-    title: '已采用另一窗口的外观' + (S.savedAt ? '（' + fmtClock(S.savedAt) + '）' : ''),
-    description: 'Ctrl+Z 可回到本窗口之前的调整。',
+    title: I18N.t('toast.adopted') + (S.savedAt ? I18N.t('time.wrap', { time: fmtClock(S.savedAt) }) : ''),
+    description: I18N.t('toast.adopted.desc'),
     tone: 'success'
   });
   return true;
@@ -506,7 +510,7 @@ function keepRemoteState() {
   const el = syncBannerEl_();
   if (el && el.__pendingRev) SYNC_LAST.ignored = el.__pendingRev;
   hideSyncBanner();
-  toast({ title: '已保持当前外观', description: '另一窗口下次改动会再次提示。', tone: 'info' });
+  toast({ title: I18N.t('toast.kept.title'), description: I18N.t('toast.kept.desc'), tone: 'info' });
 }
 
 // 监听与横幅按钮绑定（DOM 就绪后由 boot 调用）
@@ -534,6 +538,30 @@ function bindSync() {
     el.addEventListener('m-dismiss', () => keepRemoteState());   // 点 X 关闭 = 保持当前
   }
 }
+
+/* ---------------- R12：语言切换（设置面板 segment 与命令面板共用） ---------------- */
+function setLangUI(lang) {
+  const prev = I18N.lang();
+  if (!I18N.setLang(lang)) return;
+  if (lang !== prev) toast({ title: I18N.t('toast.langChanged', { lang: I18N.t('lang.name.' + lang) }), tone: 'info' });
+}
+
+function syncLangSeg() {
+  document.querySelectorAll('#langSeg button').forEach(b =>
+    b.classList.toggle('on', b.dataset.lang === I18N.lang()));
+}
+
+/* 语言切换的动态 UI 重渲染（静态部分由 I18N.hydrateStatic 负责；boot 期间动态渲染稍后按当前语言进行） */
+I18N.onChange = (lang, opts) => {
+  if (!S.booted) return;
+  syncAll();
+  buildPresets();
+  buildWalls();
+  renderView(S.view, { fromPop: true });
+  syncLangSeg();
+  document.title = I18N.t('doc.title', { name: DATA.product });
+  if (opts && opts.persist !== false) saveState();
+};
 
 function extractSeed() {
   const t = document.createElement('canvas');
@@ -566,7 +594,7 @@ function extractSeed() {
 function pickCandidates(q) {
   const out = [];
   const ring = ringSeed(q);
-  if (ring) out.push({ seed: ring, tag: '整体', role: 'ring' });
+  if (ring) out.push({ seed: ring, tag: I18N.t('seed.tag.ring'), role: 'ring' });
   const scored = M.Score.score(q);
   scored.forEach((n, i) => {
     if (out.length >= 4) return;
@@ -696,15 +724,15 @@ function solveGlass(B, baseAlpha, auto, toneOff) {
 function collect() {
   const out = [];
   const rail = document.querySelector('.rail');
-  if (rail) out.push({ el: rail, name: '侧栏 · surface.rail', off: S.slots.rail, toff: -6 });
+  if (rail) out.push({ el: rail, name: I18N.t('solve.rail'), off: S.slots.rail, toff: -6 });
   const tb = document.querySelector('.tabbar');
-  if (tb) out.push({ el: tb, name: '标签栏 · surface.nav', off: S.slots.nav, toff: -4 });
+  if (tb) out.push({ el: tb, name: I18N.t('solve.nav'), off: S.slots.nav, toff: -4 });
   document.querySelectorAll('.card').forEach((el, i) => {
-    out.push({ el, name: '模块 ' + (el.dataset.name || i + 1), off: S.slots.card, toff: 0 });
+    out.push({ el, name: I18N.t('solve.card', { name: el.dataset.name || i + 1 }), off: S.slots.card, toff: 0 });
   });
   document.querySelectorAll('[data-solve]').forEach(el => {
     const isList = el.classList.contains('recent');
-    out.push({ el, name: el.dataset.solve, off: isList ? S.slots.list : S.slots.cmd, toff: isList ? 3 : -2 });
+    out.push({ el, name: I18N.t('solve.' + el.dataset.solve), off: isList ? S.slots.list : S.slots.cmd, toff: isList ? 3 : -2 });
   });
   return out;
 }
@@ -789,7 +817,7 @@ function apply() {
       const gres = solveBare(gb);
       greet.style.color = toHex(gres.F);
       greet.style.setProperty('--fg', toHex(gres.F));
-      S.results.push({ name: '问候区 · 裸文字', ...gres, B: gb });
+      S.results.push({ name: I18N.t('solve.greet'), ...gres, B: gb });
     }
   }
 
@@ -811,7 +839,7 @@ function renderAA() {
   const min = S.results.reduce((m, r) => Math.min(m, r.ratio), 99);
   box.innerHTML = S.results.map(r => {
     const cls = !r.ok ? 'bad' : (r.adjusted ? 'warn' : 'ok');
-    const txt = !r.ok ? '未达标' : (r.adjusted ? '已抬升' : (r.mode === 'bare' ? '裸文字' : '通过'));
+    const txt = !r.ok ? I18N.t('aa.fails') : (r.adjusted ? I18N.t('aa.lifted') : (r.mode === 'bare' ? I18N.t('aa.bare') : I18N.t('aa.pass')));
     return `<div class="r"><span>${r.name}</span><b class="${cls}">${r.ratio.toFixed(2)}:1 · ${txt}</b></div>`;
   }).join('');
   const foot = document.getElementById('aaFoot');
@@ -819,12 +847,12 @@ function renderAA() {
     foot.className = 'aafoot' + (bad.length === 0 && adj.length === 0 ? ' good' : '');
     if (bad.length) {
       foot.textContent = S.auto
-        ? `${bad.length} 个控件即使抬到 100% 仍不达标，已按最接近方案输出。`
-        : `${bad.length} 个控件不达标。已关闭自动补偿，保持你设定的不透明度。`;
+        ? I18N.t('aa.foot.badAuto', { n: bad.length })
+        : I18N.t('aa.foot.badManual', { n: bad.length });
     } else if (bare.length) {
-      foot.textContent = `${bare.length} 个控件为裸文字模式（无底板），仅靠前景色达标 · 最低 ${min.toFixed(2)}:1`;
+      foot.textContent = I18N.t('aa.foot.bare', { n: bare.length, v: min.toFixed(2) });
     } else {
-      foot.textContent = `最低 ${min.toFixed(2)}:1 · 自动抬升 ${adj.length} 个 · 全部通过 AA`;
+      foot.textContent = I18N.t('aa.foot.ok', { v: min.toFixed(2), n: adj.length });
     }
   }
 }
@@ -857,12 +885,12 @@ function renderHint() {
   const maxA = S.results.length ? Math.round(Math.max(...S.results.map(r => r.alpha)) * 100) : userA;
   const aStr = adj.length && maxA > userA ? `${userA}% → ${maxA}%` : `${userA}%`;
   const minCR = S.results.length ? Math.min(...S.results.map(r => r.ratio)) : 0;
-  const toneName = S.activeMode === 'light' ? '浅色' : '深色';
-  el.textContent = `${toneName}  ·  alpha ${aStr}  ·  blur ${S.params.blur}px  ·  radius ${S.params.radius.toFixed(1)}×`
-    + (bare ? `  ·  裸文字 ${bare} 个` : '')
+  const toneName = S.activeMode === 'light' ? I18N.t('mode.light') : I18N.t('mode.dark');
+  el.textContent = I18N.t('hint.prefix', { tone: toneName, a: aStr, blur: S.params.blur, r: S.params.radius.toFixed(1) })
+    + (bare ? I18N.t('hint.bare', { n: bare }) : '')
     + (S.auto
-        ? `  ·  自动补偿 ${adj.length} 个  ·  最低 ${minCR.toFixed(1)}:1`
-        : `  ·  自动补偿关（最低 ${minCR.toFixed(1)}:1${fail ? ' · ' + fail + ' 处不达标' : ''}）`);
+        ? I18N.t('hint.auto', { n: adj.length, v: minCR.toFixed(1) })
+        : I18N.t('hint.autoOff', { v: minCR.toFixed(1), fail: fail ? I18N.t('hint.fails', { n: fail }) : '' }));
 }
 
 function renderMini() {
@@ -919,7 +947,7 @@ function updateLabels() {
   document.getElementById('vAlpha').textContent = Math.round(S.params.alpha * 100) + '%';
   document.getElementById('vBlur').textContent = S.params.blur + ' px';
   document.getElementById('vRadius').textContent = S.params.radius.toFixed(1) + '×';
-  document.getElementById('vShadow').textContent = ['无', '柔', '悬浮'][S.params.shadow];
+  document.getElementById('vShadow').textContent = [I18N.t('shadow.0'), I18N.t('shadow.1'), I18N.t('shadow.2')][S.params.shadow];
   document.querySelectorAll('.preset').forEach(p => {
     const pr = PRESETS[p.dataset.preset];
     p.classList.toggle('on', Math.abs(pr.params.alpha - S.params.alpha) < .005
@@ -1011,7 +1039,15 @@ function bindUI() {
   });
 
   document.querySelectorAll('.snav-item').forEach(b => {
-    b.addEventListener('click', () => gotoPage(b.textContent.trim()));
+    b.addEventListener('click', () => gotoPage(b.dataset.page));
+  });
+
+  // R12：设置面板「语言 · 中文 / English」
+  const ls = document.getElementById('langSeg');
+  if (ls) ls.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    setLangUI(b.dataset.lang);
   });
 
   const ms = document.getElementById('modeSeg');
@@ -1035,12 +1071,12 @@ function bindUI() {
   document.getElementById('resetBtn').addEventListener('click', () => {
     /* M4b（Q36）：破坏性操作补确认对话框，不再直接执行 */
     confirmAction({
-      title: '恢复推荐值？',
-      desc: '将清除「我的覆盖」的全部改动（参数 / 槽偏移 / 明暗 / 取色策略），回退到内置包默认值。可用 Ctrl+Z 撤销。',
-      confirmText: '恢复',
+      title: I18N.t('confirm.reset.title'),
+      desc: I18N.t('confirm.reset.desc', { layer: I18N.t('pack.user.name') }),
+      confirmText: I18N.t('confirm.reset.ok'),
       onConfirm: () => {
         clearUser();
-        toast({ title: '已恢复推荐值', description: '「我的覆盖」已清空，全部回退到内置包默认。', tone: 'success' });
+        toast({ title: I18N.t('toast.reset.title'), description: I18N.t('toast.reset.desc', { layer: I18N.t('pack.user.name') }), tone: 'success' });
       },
     });
   });
@@ -1175,19 +1211,11 @@ function bindUI() {
   }
 }
 
-const PAGES = {
-  '壁纸': '管理本地壁纸库、最近使用与渐变预设；接入文件系统与缩略图缓存。现在的三张渐变 + 上传是这个页面的雏形。',
-  '主题色': '手动指定种子色、锁定色相、单独导出 CSS 变量。当前「当前种子」里的四张候选卡就是这个页面的雏形。',
-  '组件微调': '按槽逐个调整材质并做对比度预检。外观页里那五行已经能做基础覆盖，这里会展开成完整的槽位表。',
-  '皮肤包': '启用/排序/导入 .pack 文件，查看每个槽最终由哪个包提供。外观页里那三行是简化版。',
-  '高级与导入导出': '导出覆盖包、整包重置、调试开关、schema 版本迁移。'
-};
-
-function gotoPage(name) {
-  S.page = name;
-  const isApp = name === '外观';
+function gotoPage(pageId) {
+  S.page = pageId;
+  const isApp = pageId === 'appearance';
   document.querySelectorAll('.snav-item').forEach(b =>
-    b.classList.toggle('on', b.textContent.trim() === name));
+    b.classList.toggle('on', b.dataset.page === pageId));
   document.querySelectorAll('.col-left > section').forEach(sec => { sec.hidden = !isApp; });
   const stub = document.getElementById('pageStub');
   const right = document.querySelector('.col-right');
@@ -1196,23 +1224,19 @@ function gotoPage(name) {
   const h2 = document.querySelector('.shead h2');
   const p = document.querySelector('.shead p');
   const act = document.querySelector('.shead-act');
-  if (h2) h2.textContent = name;
-  if (p) p.textContent = isApp
-    ? '调参即时生效。所有改动会存为一个本地覆盖包，可随时导出或回滚。'
-    : '这一页还没有实现，下面是它计划承担的内容。';
+  if (h2) h2.textContent = I18N.t('page.' + pageId);
+  if (p) p.textContent = isApp ? I18N.t('page.appearance.desc') : I18N.t('page.stub.desc');
   if (act) act.style.display = isApp ? '' : 'none';
   if (!isApp && stub) {
-    document.getElementById('stubTitle').textContent = name;
-    document.getElementById('stubDesc').textContent = PAGES[name] || '—';
+    document.getElementById('stubTitle').textContent = I18N.t('page.' + pageId);
+    document.getElementById('stubDesc').textContent = I18N.t('page.' + pageId + '.desc');
   }
   const si = document.getElementById('storeInfo');
   if (si) {
-    const ok = storageOK();
     const usingHash = shouldUseHash();
-    si.textContent = '存储方式：' + (usingHash
-        ? '地址栏（当前是 ' + location.protocol + '，浏览器不会为本地文件保留 localStorage，所以状态写进了 URL 的 # 后面）'
-        : 'localStorage（设置会保存在本机）')
-      + ' · 刷新后' + (usingHash ? '不丢' : '不丢') + '，换链接或换浏览器会丢。';
+    si.textContent = I18N.t('store.info', {
+      mode: usingHash ? I18N.t('store.mode.hash', { proto: location.protocol }) : I18N.t('store.mode.ls')
+    });
   }
   const body = document.querySelector('.sbody');
   if (body) body.scrollTop = 0;
@@ -1231,7 +1255,7 @@ function exportPack(mode) {
   // 导出的是「差异层」，不是解析后的全量值——这样它才能叠在别人的包上面
   const pack = {
     version: '.2',
-    name: '我的覆盖',
+    name: I18N.t('pack.user.name'),
     extends: LAYERS.app.enabled ? 'glass.v0.4' : 'base.v1.2',
     slotBasis: 'offset',              // 偏移量，不是绝对不透明度；两端自动收敛
     mode: LAYERS.user.mode || null,
@@ -1247,8 +1271,8 @@ function exportPack(mode) {
   // M5c（R11）：默认直接下载 .pack 文件（可靠产物，可再导入/分享）；剪贴板保留为 copy 模式与下载失败兜底
   if (mode === 'copy') {
     navigator.clipboard?.writeText(txt).then(
-      () => toast({ title: '覆盖包已复制到剪贴板', description: 'JSON 已就绪，可保存为 .pack 文件再导入。', tone: 'success' }),
-      () => toast({ title: '剪贴板不可用', description: '覆盖包未能复制（权限被拒绝）。', tone: 'warning' })
+      () => toast({ title: I18N.t('toast.copyPack.title'), description: I18N.t('toast.copyPack.desc'), tone: 'success' }),
+      () => toast({ title: I18N.t('toast.clipUnavailable'), description: I18N.t('toast.clipDenied.desc'), tone: 'warning' })
     );
     return;
   }
@@ -1262,11 +1286,11 @@ function exportPack(mode) {
     a.click();
     a.remove();
     setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e2) { /* 释放失败不影响 */ } }, 2000);
-    toast({ title: '覆盖包已下载', description: 'my-overrides.pack · 可再导入或分享；剪贴板版在命令面板「复制覆盖包 JSON」。', tone: 'success' });
+    toast({ title: I18N.t('toast.downloaded.title'), description: I18N.t('toast.downloaded.desc'), tone: 'success' });
   } catch (e) {
     navigator.clipboard?.writeText(txt).then(
-      () => toast({ title: '下载失败，已复制到剪贴板', description: 'JSON 已就绪，可手动保存为 .pack 文件。', tone: 'warning' }),
-      () => toast({ title: '导出失败', description: '下载与剪贴板都不可用：' + (e && e.message || e), tone: 'error' })
+      () => toast({ title: I18N.t('toast.downloadFail.title'), description: I18N.t('toast.downloadFail.desc'), tone: 'warning' }),
+      () => toast({ title: I18N.t('toast.exportFail.title'), description: I18N.t('toast.exportFail.desc', { msg: e && e.message || e }), tone: 'error' })
     );
   }
 }
@@ -1385,7 +1409,7 @@ function renderNav() {
   if (ci) ci.placeholder = D.cmdPlaceholder;
   const brand = document.querySelector('.brand');
   if (brand) brand.title = D.product;
-  document.title = D.product + ' · 原型';
+  document.title = I18N.t('doc.title', { name: D.product });
   renderRecent();
 }
 
@@ -1395,7 +1419,7 @@ function renderRecent() {
   const rows = DATA.recent.filter(r => r && r.title).map(r =>
     `<div class="row" data-view="${esc(r.view || '')}" data-title="${esc(r.title)}">` +
       `<span class="rt">${esc(r.title)}</span><span class="rm">${esc(r.time || '')}</span></div>`).join('');
-  box.innerHTML = '<div class="label">最近打开</div>' + rows;
+  box.innerHTML = '<div class="label">' + I18N.t('recent.label') + '</div>' + rows;
   box.style.display = rows ? '' : 'none';
 }
 
@@ -1477,14 +1501,14 @@ function bindViewRouting() {
   });
   document.getElementById('copyViewBtn')?.addEventListener('click', () => {
     const cid = viewIdFor(S.view);
-    if (!cid) { toast({ title: '当前不是可分享的视图', tone: 'warning' }); return; }
+    if (!cid) { toast({ title: I18N.t('toast.viewNotShareable'), tone: 'warning' }); return; }
     const url = new URL(location.href);
     url.searchParams.set('view', cid);
     if (shouldUseHash()) url.search = url.search;   // file://：状态在 #s= 里，一并保留
     const link = url.toString();
-    const done = () => toast({ title: '已复制视图链接', description: '打开这条链接会直接进入「' + (viewFor(cid).greet || cid) + '」。', tone: 'success' });
-    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(link).then(done, () => toast({ title: '剪贴板不可用', description: '视图链接未能复制：' + link, tone: 'warning' }));
-    else toast({ title: '剪贴板不可用', description: '视图链接：' + link, tone: 'warning' });
+    const done = () => toast({ title: I18N.t('toast.copiedView.title'), description: I18N.t('toast.copiedView.desc', { view: viewFor(cid).greet || cid }), tone: 'success' });
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(link).then(done, () => toast({ title: I18N.t('toast.clipUnavailable'), description: I18N.t('toast.clipViewFail.desc', { link }), tone: 'warning' }));
+    else toast({ title: I18N.t('toast.clipUnavailable'), description: I18N.t('toast.clipViewShow.desc', { link }), tone: 'warning' });
   });
 }
 
@@ -1546,11 +1570,11 @@ function intentUndo(key) {
 }
 
 function undoUser() {
-  if (!undoStack.length) { toast({ title: '没有可撤销的外观改动', tone: 'info' }); return; }
+  if (!undoStack.length) { toast({ title: I18N.t('toast.noUndo'), tone: 'info' }); return; }
   clearTimeout(mergeTimer); mergeKey = null; mergeTimer = null;
   redoStack.push(userSnapshot());
   applyUserSnapshot(undoStack.pop());
-  toast({ title: '已撤销外观改动', description: 'Ctrl+Z 继续，Ctrl+Shift+Z 重做。', tone: 'info', action: { label: '重做', onClick: () => redoUser() } });
+  toast({ title: I18N.t('toast.undone'), description: I18N.t('toast.undone.desc'), tone: 'info', action: { label: I18N.t('action.redo'), onClick: () => redoUser() } });
 }
 
 /* ---------------- 命令面板（M4f / R13）：命令框升级为可执行命令 ----------------
@@ -1565,39 +1589,42 @@ function commandList() {
     if (dupe) return;
     cmds.push({
       id: 'view:' + it.id, icon: it.icon || 'grid',
-      label: '前往「' + (it.label || it.id) + '」',
+      label: I18N.t('cmd.goto', { name: it.label || it.id }),
       run: () => {
         document.querySelector('.rail-item[data-view="' + it.id + '"]')?.click();
-        toast({ title: '已前往「' + (it.label || it.id) + '」', tone: 'info' });
+        toast({ title: I18N.t('toast.goto', { name: it.label || it.id }), tone: 'info' });
       },
     });
   });
   Object.keys(PRESETS).forEach(k => {
     cmds.push({
       id: 'preset:' + k, icon: 'sliders',
-      label: '套用预设 · ' + PRESETS[k].name + '（' + PRESETS[k].label + '）',
+      label: I18N.t('cmd.preset', { name: I18N.t('preset.' + k), label: PRESETS[k].label }),
       run: () => {
         document.querySelector('.preset[data-preset="' + k + '"]')?.click();
-        toast({ title: '已套用预设 · ' + PRESETS[k].name, description: '可按 Ctrl+Z 撤销。', tone: 'success' });
+        toast({ title: I18N.t('toast.preset', { name: I18N.t('preset.' + k) }), description: I18N.t('toast.preset.desc'), tone: 'success' });
       },
     });
   });
-  cmds.push({ id: 'undo', icon: 'refresh', label: '撤销外观改动（Ctrl+Z）', run: () => undoUser() });
-  cmds.push({ id: 'redo', icon: 'refresh', label: '重做外观改动（Ctrl+Shift+Z）', run: () => redoUser() });
+  cmds.push({ id: 'undo', icon: 'refresh', label: I18N.t('cmd.undo'), run: () => undoUser() });
+  cmds.push({ id: 'redo', icon: 'refresh', label: I18N.t('cmd.redo'), run: () => redoUser() });
   ['dark', 'light'].forEach(m => {
     cmds.push({
       id: 'mode:' + m, icon: m === 'dark' ? 'moon' : 'sun',
-      label: '明暗 · ' + (m === 'dark' ? '深色' : '浅色'),
+      label: I18N.t(m === 'dark' ? 'cmd.mode.dark' : 'cmd.mode.light'),
       run: () => {
         document.querySelector('#modeSeg button[data-mode="' + m + '"]')?.click();
-        toast({ title: '明暗已切换 · ' + (m === 'dark' ? '深色' : '浅色'), tone: 'info' });
+        toast({ title: I18N.t('toast.mode', { mode: I18N.t(m === 'dark' ? 'mode.dark' : 'mode.light') }), tone: 'info' });
       },
     });
   });
-  cmds.push({ id: 'settings', icon: 'sliders', label: '打开外观与皮肤设置', run: () => openSettings() });
-  cmds.push({ id: 'export', icon: 'doc', label: '导出覆盖包（下载 .pack 文件）', run: () => exportPack() });
-  cmds.push({ id: 'copy-pack', icon: 'doc', label: '复制覆盖包 JSON（剪贴板）', run: () => exportPack('copy') });
-  cmds.push({ id: 'help', icon: 'list', label: '快捷键帮助（?）', run: () => window.MonetKitLib?.openDialog('dlg-help') });
+  cmds.push({ id: 'settings', icon: 'sliders', label: I18N.t('cmd.settings'), run: () => openSettings() });
+  cmds.push({ id: 'export', icon: 'doc', label: I18N.t('cmd.export'), run: () => exportPack() });
+  cmds.push({ id: 'copy-pack', icon: 'doc', label: I18N.t('cmd.copyPack'), run: () => exportPack('copy') });
+  cmds.push({ id: 'help', icon: 'list', label: I18N.t('cmd.help'), run: () => window.MonetKitLib?.openDialog('dlg-help') });
+  ['zh-CN', 'en'].forEach(l => {
+    cmds.push({ id: 'lang:' + l, icon: 'list', label: I18N.t('cmd.lang', { name: I18N.t('lang.name.' + l) }), run: () => setLangUI(l) });
+  });
   return cmds;
 }
 
@@ -1619,7 +1646,7 @@ function bindCmdPalette(ci) {
           `<button type="button" class="cmdi${i === sel ? ' sel' : ''}" data-cmd="${esc(c.id)}">` +
           `<span class="ic"><svg viewBox="0 0 16 16" fill="none">${ICONS[c.icon] || ICONS.grid}</svg></span>` +
           `<span>${esc(c.label)}</span></button>`).join('')
-      : '<div class="cmdi none">没有匹配的命令</div>';
+      : '<div class="cmdi none">' + I18N.t('cmd.none') + '</div>';
     const r = ci.getBoundingClientRect();
     pal.style.left = Math.round(r.left) + 'px';
     pal.style.top = Math.round(r.bottom + 6) + 'px';
@@ -1665,11 +1692,11 @@ function bindCmdPalette(ci) {
 }
 
 function redoUser() {
-  if (!redoStack.length) { toast({ title: '没有可重做的外观改动', tone: 'info' }); return; }
+  if (!redoStack.length) { toast({ title: I18N.t('toast.noRedo'), tone: 'info' }); return; }
   clearTimeout(mergeTimer); mergeKey = null; mergeTimer = null;
   undoStack.push(userSnapshot());
   applyUserSnapshot(redoStack.pop());
-  toast({ title: '已重做外观改动', description: 'Ctrl+Shift+Z 继续，Ctrl+Z 撤销。', tone: 'info', action: { label: '撤销', onClick: () => undoUser() } });
+  toast({ title: I18N.t('toast.redone'), description: I18N.t('toast.redone.desc'), tone: 'info', action: { label: I18N.t('action.undo'), onClick: () => undoUser() } });
 }
 
 const SLOT_ROWS = [
@@ -1678,7 +1705,7 @@ const SLOT_ROWS = [
 ];
 function buildSlotTable() {
   const box = document.getElementById('slotTable');
-  box.innerHTML = `<div class="hd"><span>材质槽</span><span>偏移</span><span style="text-align:right">实际</span></div>` +
+  box.innerHTML = `<div class="hd"><span>${I18N.t('packs.hd.slot')}</span><span>${I18N.t('packs.hd.offset')}</span><span style="text-align:right">${I18N.t('packs.hd.eff')}</span></div>` +
     SLOT_ROWS.map(([k, label]) =>
       `<div class="rw" data-slot="${k}">
          <span class="mono">${label}</span>
@@ -1713,14 +1740,15 @@ function renderPacks() {
     if (!L) return '';
     const isUser = id === 'user';
     const on = isUser ? uc > 0 : L.enabled !== false;
+    const nm = id === 'base' ? I18N.t('pack.base.name') : id === 'app' ? I18N.t('pack.app.name') : id === 'user' ? I18N.t('pack.user.name') : L.name;
     const meta = isUser
-      ? (uc ? '改 ' + uc + ' 项' : '未使用')
-      : (L.version || '') + ' · ' + (L.builtin ? '内置' : (L.enabled === false ? '停用' : '启用'));
+      ? (uc ? I18N.t('packs.changed', { n: uc }) : I18N.t('packs.unused'))
+      : (L.version || '') + ' · ' + (L.builtin ? I18N.t('packs.builtin') : (L.enabled === false ? I18N.t('packs.off') : I18N.t('packs.on')));
     const action = isUser
-      ? (uc ? '<button class="clr" data-act="clear">清除</button>' : '')
-      : (L.builtin ? '' : '<button class="clr" data-act="toggle">' + (L.enabled === false ? '启用' : '停用') + '</button>');
-    return `<div class="pack ${on ? 'on' : 'dim'}" data-layer="${id}" draggable="true" title="拖动调整优先级">
-      <i class="dot"></i><span class="nm">${esc(L.name)}</span>
+      ? (uc ? '<button class="clr" data-act="clear">' + I18N.t('packs.clear') + '</button>' : '')
+      : (L.builtin ? '' : '<button class="clr" data-act="toggle">' + (L.enabled === false ? I18N.t('packs.on') : I18N.t('packs.off')) + '</button>');
+    return `<div class="pack ${on ? 'on' : 'dim'}" data-layer="${id}" draggable="true" title="${esc(I18N.t('packs.dragTitle'))}">
+      <i class="dot"></i><span class="nm">${esc(nm)}</span>
       <span class="meta">${meta}</span>
       ${action}
     </div>`;
@@ -1785,15 +1813,15 @@ function importPack(file) {
     // M4b（Q36）：导入失败走 error toast（带「重试」action），不再用原生 alert
     let d;
     try { d = JSON.parse(r.result); } catch (e) {
-      toast({ title: '导入失败', description: '不是合法 JSON：' + e.message, tone: 'error', action: { label: '重试', onClick: retryImport } });
+      toast({ title: I18N.t('toast.importFailed'), description: I18N.t('toast.import.badJson', { msg: e.message }), tone: 'error', action: { label: I18N.t('action.retry'), onClick: retryImport } });
       return;
     }
     if (!d || typeof d !== 'object') {
-      toast({ title: '导入失败', description: '文件内容不是一个包定义。', tone: 'error', action: { label: '重试', onClick: retryImport } });
+      toast({ title: I18N.t('toast.importFailed'), description: I18N.t('toast.import.notObject'), tone: 'error', action: { label: I18N.t('action.retry'), onClick: retryImport } });
       return;
     }
     if (!d.params && !d.slots && !d.mode && !d.seedMode) {
-      toast({ title: '导入失败', description: '这个包没有声明任何内容（params / slots / mode 都为空）。', tone: 'error' });
+      toast({ title: I18N.t('toast.importFailed'), description: I18N.t('toast.import.empty'), tone: 'error' });
       return;
     }
     const id = 'imp' + Date.now();
@@ -1801,7 +1829,7 @@ function importPack(file) {
        未知参数/槽丢弃、manualSeed 经 parseSeed、version 截断——Q26） */
     const pk = sanitizePackDef(Object.assign({}, d, { id }));
     if (!pk) {
-      toast({ title: '导入失败', description: '这个包缺少可用的包 id，已拒绝导入。', tone: 'error' });
+      toast({ title: I18N.t('toast.importFailed'), description: I18N.t('toast.import.noId'), tone: 'error' });
       return;
     }
     pk.builtin = false;
@@ -1838,26 +1866,26 @@ function importPreviewRows(pk) {
   const user = LAYERS.user;
   Object.keys(pk.params || {}).forEach(k => {
     if (user.params && user.params[k] !== undefined) {
-      rows.push({ k, text: '被「我的覆盖」遮蔽（当前 ' + fmtVal(user.params[k]) + '，导入后不生效）', shadow: true });
+      rows.push({ k, text: I18N.t('import.shadowed', { layer: I18N.t('pack.user.name'), cur: fmtVal(user.params[k]) }), shadow: true });
       return;
     }
     if (pk.params[k] !== S.params[k]) rows.push({ k, from: fmtVal(S.params[k]), to: fmtVal(pk.params[k]) });
   });
   Object.keys(pk.slots || {}).forEach(k => {
     if (user.slots && user.slots[k] !== undefined) {
-      rows.push({ k: '槽 ' + k, text: '被「我的覆盖」遮蔽（当前 ' + fmtVal(user.slots[k]) + '，导入后不生效）', shadow: true });
+      rows.push({ k: I18N.t('import.slotPrefix') + k, text: I18N.t('import.shadowed', { layer: I18N.t('pack.user.name'), cur: fmtVal(user.slots[k]) }), shadow: true });
       return;
     }
-    if (pk.slots[k] !== S.slots[k]) rows.push({ k: '槽 ' + k, from: fmtVal(S.slots[k]), to: fmtVal(pk.slots[k]) });
+    if (pk.slots[k] !== S.slots[k]) rows.push({ k: I18N.t('import.slotPrefix') + k, from: fmtVal(S.slots[k]), to: fmtVal(pk.slots[k]) });
   });
   if (pk.mode) {
-    if (user.mode) rows.push({ k: '明暗', text: '被「我的覆盖」遮蔽（当前 ' + user.mode + '，导入后不生效）', shadow: true });
-    else if (pk.mode !== S.mode) rows.push({ k: '明暗', from: S.mode, to: pk.mode });
+    if (user.mode) rows.push({ k: I18N.t('import.k.mode'), text: I18N.t('import.shadowed', { layer: I18N.t('pack.user.name'), cur: user.mode }), shadow: true });
+    else if (pk.mode !== S.mode) rows.push({ k: I18N.t('import.k.mode'), from: S.mode, to: pk.mode });
   }
   if (pk.seedMode) {
-    if (user.seedMode) rows.push({ k: '取色', text: '被「我的覆盖」遮蔽（当前 ' + user.seedMode + '，导入后不生效）', shadow: true });
+    if (user.seedMode) rows.push({ k: I18N.t('import.k.seed'), text: I18N.t('import.shadowed', { layer: I18N.t('pack.user.name'), cur: user.seedMode }), shadow: true });
     else if (pk.seedMode !== S.seedMode || (pk.seedMode === 'manual' && pk.manualSeed !== S.manualSeed)) {
-      rows.push({ k: '取色', from: S.seedMode === 'manual' ? 'manual ' + fmtVal(S.manualSeed) : S.seedMode,
+      rows.push({ k: I18N.t('import.k.seed'), from: S.seedMode === 'manual' ? 'manual ' + fmtVal(S.manualSeed) : S.seedMode,
                   to: pk.seedMode === 'manual' ? 'manual ' + fmtVal(pk.manualSeed) : pk.seedMode });
     }
   }
@@ -1870,12 +1898,12 @@ function openImportPreview(pk, raw) {
   const dropped = importDroppedCount(raw, pk);
   const rows = importPreviewRows(pk);
   dlg.querySelector('[data-part="description"]').textContent =
-    (pk.name || '未命名包') + (dropped ? ' · 将忽略 ' + dropped + ' 个未知/非法字段' : ' · 全部字段合法');
+    (pk.name || I18N.t('import.pack.unnamed')) + (dropped ? I18N.t('import.dropped', { n: dropped }) : I18N.t('import.allValid'));
   dlg.querySelector('#dlgImportBody').innerHTML = rows.length
     ? rows.map(r => r.shadow
         ? '<div class="imp-row shadowed"><span class="imp-k">' + esc(r.k) + '</span><span class="imp-note">' + esc(r.text) + '</span></div>'
         : '<div class="imp-row"><span class="imp-k">' + esc(r.k) + '</span><span class="imp-c">' + esc(r.from) + '</span><span class="imp-arrow">→</span><span class="imp-n">' + esc(r.to) + '</span></div>').join('')
-    : '<div class="imp-row"><span class="imp-note">这个包不会改变当前外观（字段一致或全部被遮蔽），导入后仅作为一层记录保留。</span></div>';
+    : '<div class="imp-row"><span class="imp-note">' + I18N.t('import.noChange') + '</span></div>';
   pendingImport = pk;
   window.MonetKitLib.openDialog('dlg-import');
 }
@@ -1889,7 +1917,7 @@ function applyImportedPack(pk) {
   LAYER_ORDER.splice(1, 0, pk.id);      // 插在「我的覆盖」下面，排在软件包上面
   syncAll();
   saveState();
-  toast({ title: '已导入包 · ' + (pk.name || pk.id), description: 'Ctrl+Z 可撤销导入。', tone: 'success' });
+  toast({ title: I18N.t('toast.imported.title', { name: pk.name || pk.id }), description: I18N.t('toast.imported.desc'), tone: 'success' });
 }
 
 function bindPacks() {
@@ -1899,12 +1927,12 @@ function bindPacks() {
     if (e.target.closest('[data-act="clear"]')) {
       /* M4b（Q36）：清除覆盖是破坏性操作，先确认再执行 */
       confirmAction({
-        title: '清除「我的覆盖」？',
-        desc: '将删除全部用户覆盖（参数 / 槽偏移 / 明暗 / 取色策略），回退到内置包默认值。可用 Ctrl+Z 撤销。',
-        confirmText: '清除',
+        title: I18N.t('confirm.clear.title', { layer: I18N.t('pack.user.name') }),
+        desc: I18N.t('confirm.clear.desc', { layer: I18N.t('pack.user.name') }),
+        confirmText: I18N.t('confirm.clear.ok'),
         onConfirm: () => {
           clearUser();
-          toast({ title: '已清除「我的覆盖」', description: '全部回退到内置包默认值。', tone: 'success' });
+          toast({ title: I18N.t('toast.clear.title', { layer: I18N.t('pack.user.name') }), description: I18N.t('toast.clear.desc'), tone: 'success' });
         },
       });
       return;
@@ -1964,7 +1992,7 @@ function bindPacks() {
 function buildPresets() {
   document.getElementById('presetRow').innerHTML = Object.entries(PRESETS).map(([k, p]) =>
     `<button class="preset" data-preset="${k}">
-       <b>${p.name}</b><i>${p.label}</i>
+       <b>${I18N.t('preset.' + k)}</b><i>${p.label}</i>
      </button>`).join('');
 }
 
@@ -1999,10 +2027,10 @@ function setWall(key, img) {
 
 function buildWalls() {
   const row = document.getElementById('wallRow');
-  row.innerHTML = Object.entries({ sunset: '暖橙日落', sea: '雾海蓝绿', violet: '紫罗兰' })
+  row.innerHTML = Object.entries({ sunset: I18N.t('wall.sunset'), sea: I18N.t('wall.sea'), violet: I18N.t('wall.violet') })
       .map(([k, n]) => `<button class="wbtn${k === S.wall ? ' on' : ''}" data-wall="${k}"
         style="background-image:${WG[k]}"><span>${n}</span></button>`).join('') +
-    `<label class="wbtn upload" for="fileIn">上传本地图片</label>
+    `<label class="wbtn upload" for="fileIn">${I18N.t('wall.upload')}</label>
      <input type="file" id="fileIn" accept="image/*" hidden>`;
 
   row.addEventListener('click', e => {
@@ -2018,7 +2046,7 @@ function buildWalls() {
     reader.onload = () => {
       const img = new Image();
       img.onload = () => setWall(null, img);
-      img.onerror = () => toast({ title: '壁纸导入失败', description: '这张图片无法读取，换一张试试。', tone: 'error' });
+      img.onerror = () => toast({ title: I18N.t('toast.wallError.title'), description: I18N.t('toast.wallError.desc'), tone: 'error' });
       img.src = reader.result;
     };
     reader.readAsDataURL(f);
@@ -2034,6 +2062,7 @@ function boot() {
   if (window.MonetKitLib) window.MonetKitLib.start(document);   // M4b：DOM 就绪后绑定 toast / 对话框等标准件
 
   loadState();                       // ① 先读回上次保存的状态（URL hash 优先，其次 localStorage）
+  I18N.init(S.lang);                 // R12：语言解析（?lang= > 存档 lang > 默认 zh-CN），静态文案随之水合
   const urlView = readViewFromURL(); // ?view= 白名单路由（M4c）：合法则覆盖存档视图，非法忽略
   if (urlView) S.view = urlView;
   bindViewRouting();                 // popstate 回退/前进 + 「复制视图链接」按钮

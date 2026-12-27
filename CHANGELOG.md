@@ -12,6 +12,29 @@
 
 ---
 
+## v0.3.0 · 2026-12-27 · R12：i18n 文案字典与语言切换（Q42 第一半）
+
+**做了什么**
+- 新增 `i18n.js`（壳自己的文案字典与切换 API，`build.js` 内联；不进 `vendor/`——vendor 只放 kit 单源副本）：
+  - `MGS_I18N` 字典 **zh-CN / en 两套全量（193 key × 2）**；`t(key, params)` `{name}` 占位；缺 key 回退链 当前语言 → en → zh-CN → key 本身。
+  - 静态水合：`data-i18n`（textContent）/ `data-i18n-aria`（aria-label）/ `data-i18n-title`（title）——index.html **64 处标注**。
+  - 语言解析：`?lang=` URL 参数 > 存档 `lang` 字段 > **默认 zh-CN**（中文是产品默认，英文是显式选择；不读 navigator.language，避免环境差异）。`sanitizeState` 枚举放行 `lang`。
+  - `setLang(lang)`：`<html lang>` 同步 → 静态重水合 → 对比浮标（CSS `content` 走 `--compare-tip` 变量）→ `onChange` 回调（app：syncAll + buildPresets/buildWalls + renderView(fromPop) + langSeg 同步 + document.title；`persist !== false` 时落盘存档并随 rev 广播到其他标签）。
+- 动态文案 **159 处** `I18N.t()` 化：toast / 确认对话框 / 命令面板 label / AA 与提示条 / 包表 / 壁纸名 / 预设名 / 求解目标名 / 导入预检 / 撤销重做——zh 值逐字保留原文（既有断言零改动通过）。
+- 语言切换入口三个：**设置面板「语言 · 中文 / English」segment**（shead-act）+ **命令面板两条「语言」命令** + `?lang=` URL 参数。
+- 设置页导航从「按 zh 文本查找」改为 `data-page` 标识符（语言切换不再破坏页面路由）；`PAGE_STUBS` 文案表退役进字典。
+- `npm run check`：verify **5,279** ✓、smoke 174 → **184** ✓（+10：zh/en key 集合一致、DOM 标注无孤儿 key（首跑就逮住漏掉的 dlg.help 两键）、`?lang=en` 直达、en 动态文案（AA/提示/包表/命令面板——业务名保留）、segment 切回中文 + toast、存档持久化 + 刷新恢复、缺 key 回退、帮助表随语言、语言命令）。
+
+**为什么这么定（D21）**
+- **业务文案不进字典**（D3）：`demo-data.js` 就是数据层（M5a 已证明可整体替换），UI 字典管 UI 词——两套系统会打架。
+- **不读 navigator.language**（改自计划原稿「存档 > URL > 浏览器语言」）：无头测试环境 locale 不可控、且中文模板的英文是显式选择——URL > 存档 > 默认 zh-CN 三级足够，且与 M4c 的「URL 覆盖存档」约定一致。
+- **静态标注用 data-i18n 而非 selector 映射**：自文档、可被 smoke 扫孤儿 key（首跑即抓出 2 个漏标）。
+- **语言切换走 saveState/rev 广播**：与其他窗口同步语义一致（对方出横幅、采用即跟随语言）；boot/adopt 路径 persist:false 不落盘、不广播。
+
+**验收**：`npm run check` 全绿（verify 5,279 / smoke 184）；`shell.html` 628 KB。宿主加第三语言 = 往 `MGS_I18N` 加一个同结构字典（key 集合与 zh-CN 一致即可，smoke 会校验）。
+
+---
+
 ## v0.2.0 · 2026-12-26 · M5c：导入预检 / 导出下载 / 快捷键帮助 —— M5 收口
 
 **做了什么（R11，Q26 / Q36 残留全部关闭）**

@@ -866,6 +866,64 @@ function eq(actual, expected, name) {
     ok(await cdp.eval(`document.getElementById('dlg-help').dataset.state`) === 'open', 'M5c：命令「快捷键帮助」打开帮助对话框');
     await fresh();
 
+    /* ---------- R12：i18n 文案字典与语言切换 ---------- */
+    console.log('\n[14g] R12 i18n');
+    // A. 字典完整性：zh/en key 集合一致；DOM 里所有 data-i18n key 都在字典里
+    await fresh();
+    const dA = await cdp.eval(`(() => {
+      const D = window.MGS_I18N;
+      const zh = Object.keys(D['zh-CN']), en = Object.keys(D['en']);
+      const diff = zh.filter(k => en.indexOf(k) < 0).concat(en.filter(k => zh.indexOf(k) < 0));
+      const attrs = [...document.querySelectorAll('[data-i18n],[data-i18n-aria],[data-i18n-title]')];
+      const orphan = attrs.map(el => el.dataset.i18n || el.dataset.i18nAria || el.dataset.i18nTitle).filter(k => D['zh-CN'][k] === undefined);
+      return { zh: zh.length, en: en.length, diff, orphan, attrs: attrs.length };
+    })()`);
+    ok(dA.zh > 100 && dA.en === dA.zh && dA.diff.length === 0 && dA.orphan.length === 0, 'R12：zh/en 字典 key 集合一致，DOM 标注无孤儿 key', JSON.stringify(dA));
+    // B. ?lang=en 直达：html.lang / 设置面板 / 导出按钮 / 横幅按钮 / 预设名全切英文
+    await fresh('?lang=en');
+    const dB = await cdp.eval(`(() => ({ lang: document.documentElement.lang, h2: document.querySelector('.shead h2').textContent, exportBtn: document.getElementById('exportBtn').textContent, apply: document.querySelector('#syncBanner [data-sync-apply]').textContent, presetName: document.querySelector('#presetRow .preset b')?.textContent }))()`);
+    ok(dB.lang === 'en' && dB.h2 === 'Appearance' && dB.exportBtn === 'Export overrides' && dB.apply === 'Adopt latest' && dB.presetName === 'Minimal', 'R12：?lang=en 直达——html.lang 与静态文案全量切英文', JSON.stringify(dB));
+    // C. en 动态文案：AA 列表 / 提示条 / 包表 / 命令面板（业务名不翻译）
+    await cdp.eval(`__glass.apply()`);
+    await sleep(300);
+    const dC = await cdp.eval(`(() => ({ aa: document.getElementById('aaList').textContent, hint: document.getElementById('hintBar').textContent, packs: document.getElementById('packList').textContent }))()`);
+    ok(dC.aa.includes('Pass') && dC.hint.includes('auto-lift') && dC.packs.includes('My overrides'), 'R12：en 下动态文案（AA/提示条/包表）随字典切换', JSON.stringify(dC));
+    const dC2 = await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.focus(); i.value = '数据看板'; i.dispatchEvent(new Event('input', { bubbles: true })); const p = document.getElementById('cmdPalette'); return [...p.querySelectorAll('.cmdi[data-cmd]')].map(b => b.textContent.trim()); })()`);
+    ok(dC2.length >= 1 && dC2[0].includes('Go to') && dC2[0].includes('数据看板'), 'R12：en 命令面板——UI 词翻译、业务名保留', JSON.stringify(dC2));
+    // D. 设置面板语言 segment 切回中文 + toast
+    await cdp.eval(`document.querySelector('#langSeg [data-lang="zh-CN"]').click()`);
+    await sleep(300);
+    const dD = await cdp.eval(`(() => { const t = document.querySelector('.m-toast'); return { lang: document.documentElement.lang, h2: document.querySelector('.shead h2').textContent, toast: t && t.dataset.tone, title: t && t.querySelector('.m-toast__title')?.textContent }; })()`);
+    ok(dD.lang === 'zh-CN' && dD.h2 === '外观' && dD.toast === 'info' && dD.title === '已切换到 中文', 'R12：segment 切回中文（html.lang + 动态文案 + toast）', JSON.stringify(dD));
+    // E. 存档持久化：切 en → 刷新仍 en
+    await cdp.eval(`document.querySelector('#langSeg [data-lang="en"]').click()`);
+    await sleep(300);
+    await reload();
+    const dE = await cdp.eval(`(() => ({ lang: document.documentElement.lang, h2: document.querySelector('.shead h2').textContent, ls: JSON.parse(localStorage.getItem('mgs.state.v2') || '{}').lang }))()`);
+    ok(dE.lang === 'en' && dE.h2 === 'Appearance' && dE.ls === 'en', 'R12：语言写入存档并随刷新恢复', JSON.stringify(dE));
+    // F. 缺 key 回退链：删掉 en 的 key → t 回落 zh-CN
+    const dF = await cdp.eval(`(() => { const saved = window.MGS_I18N.en['settings.export']; delete window.MGS_I18N.en['settings.export']; const v = window.I18N.t('settings.export'); window.MGS_I18N.en['settings.export'] = saved; return { fallback: v, restored: window.MGS_I18N.en['settings.export'] }; })()`);
+    ok(dF.fallback === '导出覆盖包' && dF.restored === 'Export overrides', 'R12：缺 key 回退 zh-CN（key 不裸奔到 UI）', JSON.stringify(dF));
+    // G. 帮助对话框随语言 + 命令面板语言命令
+    await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }))`);
+    await sleep(250);
+    const dG = await cdp.eval(`(() => ({ open: document.getElementById('dlg-help').dataset.state === 'open', row: document.querySelector('#dlg-help .help-list li span').textContent }))()`);
+    ok(dG.open === true && dG.row === 'Undo appearance change', 'R12：帮助对话框随语言切换', JSON.stringify(dG));
+    await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
+    await sleep(200);
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.focus(); i.value = 'Language'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(200);
+    const dG2 = await cdp.eval(`(() => { const p = document.getElementById('cmdPalette'); return [...p.querySelectorAll('.cmdi[data-cmd]')].map(b => b.textContent.trim()); })()`);
+    ok(dG2.length === 2 && dG2.join('|').includes('中文') && dG2.join('|').includes('English'), 'R12：命令面板列出两条语言命令', JSON.stringify(dG2));
+    // H. 命令切回中文收尾
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.value = '中文'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(200);
+    await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); })()`);
+    await sleep(400);
+    const dH = await cdp.eval(`(() => ({ lang: document.documentElement.lang, exportBtn: document.getElementById('exportBtn').textContent }))()`);
+    ok(dH.lang === 'zh-CN' && dH.exportBtn === '导出覆盖包', 'R12：命令切回中文生效');
+    await fresh();
+
     // ================= 13. 全程异常汇总 =================
     console.log('\n[13] 运行期异常');
     ok(errors.length === 0, '全程无未捕获异常 / console.error', errors.slice(0, 5).join(' | '));
