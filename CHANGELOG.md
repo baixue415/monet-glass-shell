@@ -12,6 +12,24 @@
 
 ---
 
+## v0.5.0 · 2026-12-27 · Electron 套壳与实测（清偿「实测类」欠账）
+
+**做了什么**
+- **正式 Electron 套壳**：`electron/main.js` + `app://mgs` 特权协议（`standard+secure+supportFetchAPI`，`protocol.handle` 映射项目根）——`location.protocol` 走真 localStorage 路径（`shouldUseHash()` false），双窗同源 → **BroadcastChannel 直接可用**；`file://` 双击兜底模式保留。
+- **多窗**：`--windows=N`、Ctrl+Shift+N（可见模式注册）、`--show`（自动化默认 `show:false` 不干扰桌面）、`--user-data-dir=`（测试隔离 userData）。
+- **依赖布局**：Electron 运行时装在 `electron/deps/`（非祖先目录）——npm 的 electron 包 shim 在祖先链上会**遮蔽内置 electron 模块**（`require('electron')` 拿到 exe 路径字符串、主进程崩），装到非祖先目录即走内置注入；`electron/` 应用目录只留 main.js + package.json。
+- **`test/electron.js` 自动化实测（16 条断言，零第三方依赖）**：spawn electron `--remote-debugging-port` → `/json/list` 找窗口 target → 每窗一条 CDP 连接——app:// 加载 / 真 localStorage / 真实跨窗 BroadcastChannel 同步（A 改 → B 真窗横幅 → 采用对齐 rev → 防乒乓）/ 密度偏好跨窗跟随 / 动效三态 / 导入预检往返（CDP 塞文件）/ Ctrl+Z / **窗口重载恢复 + 应用重启存档仍在**（优雅退出 flush localStorage——硬 kill 会丢最近写入，实测踩坑）。
+- spawn 时清 `ELECTRON_RUN_AS_NODE`（宿主应用注入会让 electron.exe 退化为纯 Node——实测踩坑）。
+- `npm run check`：verify **5,279** ✓、smoke **192** ✓ 无回归；`node test/electron.js` **16/16** ✓；`shell.html` 636 KB。
+
+**为什么这么定（D23）**
+- `app://` 而非 file://：套壳模板的核心卖点就是「真持久化 + 跨窗同步」，file:// 两样都没有；hash 兜底仍保留为「双击即开」场景。
+- deps 与 app 分目录：单目录会让 npm shim 遮蔽内置模块（Electron 官方 quick-start 不踩是因为它的 app 与 deps 同级布局由 electron.exe 特判——实测本布局必须分离）。
+- 实测断言只承诺「行为」不承诺「性能」：Electron 下求解性能与 Chrome 一致（同一内核），不另设基准。
+
+**验收**：`node test/electron.js` 16/16 ✓（真实双窗 + 持久化 + 导入预检 + 键盘）；`npm run check` 全绿。手动：`npm run electron -- --windows=2 --show`。
+
+---
 ## v0.4.0 · 2026-12-27 · R12-PREFS：界面密度 + 减少动效（Q42 第二半，R12 全部收口）
 
 **做了什么**（依赖 kit 0.5.0 密度令牌正规化，vendor/kit.css 已同步）

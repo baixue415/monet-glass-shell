@@ -56,6 +56,7 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 | 跨标签同步 | `syncBroadcast` `noteRemoteState` `adoptRemoteState` `keepRemoteState` `bindSync`（M5b） | 存档带 `rev/savedAt`；BroadcastChannel + storage 事件 + focus/可见性 rev 对账三路；收到变更只出 `#syncBanner` 横幅（Kit .m-alert[banner]）：采用 = 读回净化应用不回写不广播（防乒乓）、保持 = 忽略该 rev 直到对方再改；不做字段级合并 |
 | i18n | `i18n.js`（MGS_I18N 字典 / t / hydrateStatic / setLang / init）（R12） | zh-CN + en 全量字典（193+16 key × 2，key 集合一致由 smoke 断言）；静态 `data-i18n*` 水合 + 动态 `I18N.t()`；语言解析 `?lang=` > 存档 `lang` > 默认 zh-CN；`setLang` → `<html lang>` + onChange（重渲染 + 落盘广播）；业务文案在 demo-data（数据层），不进字典 |
 | 偏好（密度/动效） | `applyPrefs` `setPrefsUI` `syncPrefsSeg`（R12-PREFS） | 存档 `density`（compact/normal/spacious）/ `motion`（system/reduce/full）→ `<html>` 属性 → kit 0.5.0 密度令牌 + 动效三态 + shell override 块；44px 热区与字号不缩；切换走 saveState/rev 广播（跨标签横幅采用跟随）；`__glass.prefs` |
+| Electron 套壳 | `electron/main.js` + `test/electron.js`（v0.5.0） | `app://mgs` 特权协议 serve 项目根（真 localStorage + 同源 BroadcastChannel，file:// hash 兜底保留）；`--windows=N` / `--show` / `--user-data-dir=`；运行时装在 `electron/deps/`（非祖先目录，避免 npm shim 遮蔽内置模块）；自动化 spawn 清 `ELECTRON_RUN_AS_NODE`；实测 16 断言（docs/ELECTRON.md） |
 | 命令面板 | `commandList` `bindCmdPalette`（M4f） | 命令框聚焦 / 输入弹出 `#cmdPalette`：切视图 / 预设 / 撤销重做 / 明暗 / 设置 / 导出；执行 = 模拟点击既有标准入口（撤销栈 / 落盘单源）；↑↓ / Enter / Esc；命令清单按 `MGS_DATA` 动态生成 |
 | 反馈 | `toast` `confirmAction`（M4b） | Kit toast（success/error/warning，导入失败带重试）；「恢复推荐值 / 清除覆盖」走确认对话框 |
 | 壁纸 | `drawWallpaper` `setWall` | 生成/绘制到离屏 canvas |
@@ -125,6 +126,8 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 > 已解决（2026-12-26，M5b）：跨标签同步 + 恢复横幅（rev 对账 + BroadcastChannel/storage 双通道 + focus 兜底）；Q41 落地（见 DECISIONS D19）。
 > 已解决（2026-12-26，M5c）：导入预检差异表（净化后对比 + 可撤销导入）/ 导出文件下载 / `?` 快捷键帮助；Q26、Q36 残留全部关闭（见 DECISIONS D20）。
 > 已解决（2026-12-27，R12 第一半）：i18n 文案字典 + zh-CN/en 双语言包 + 三入口切换；Q42 的文案字典/html lang 部分关闭（见 DECISIONS D21；密度/无障碍偏好仍 open）。
+> 已解决（2026-12-27，R12-PREFS）：密度/动效阶令牌落地（kit 0.5.0 `--m-density` 三档 + `data-motion` 三态 + prefers-contrast 消费；shell 0.4.0 偏好面板）——Q42 全部关闭（DECISIONS D22）。
+> 已解决（2026-12-27，v0.5.0）：Electron 套壳（app:// 协议 + 多窗）与实测类欠账清偿——真实双窗 BroadcastChannel 同步、app:// localStorage 持久化（重载 + 重启）、导入预检/撤销/键盘均自动化断言（docs/ELECTRON.md）。
 > 已解决（2026-12-26，M4b）：原生 alert 全部下岗（hook 断言 0 次），反馈走 Kit toast、破坏性操作走确认对话框；49 个 `--md-sys-color-*` 随 apply() 写 :root（见 DECISIONS D14）。
 
 ## 七、性能特征

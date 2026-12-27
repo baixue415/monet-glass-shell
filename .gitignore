@@ -11,3 +11,4 @@ desktop.ini
 .vscode/
 .idea/
 *.swp
+electron/deps/node_modules/

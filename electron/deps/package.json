@@ -1,0 +1,12 @@
+{
+  "name": "mgs-electron-deps",
+  "version": "0.5.0",
+  "private": true,
+  "description": "Electron 运行时依赖（故意装在应用目录之外的非祖先目录，避免 npm shim 遮蔽内置 electron 模块）",
+  "devDependencies": {
+    "electron": "^33.0.0"
+  },
+  "dependencies": {
+    "mgs-electron": "file:.."
+  }
+}

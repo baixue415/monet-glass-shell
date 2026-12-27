@@ -1,0 +1,10 @@
+{
+  "name": "mgs-electron",
+  "version": "0.5.0",
+  "private": true,
+  "description": "Monet Glass Shell · Electron 套壳（app:// 协议 + 多窗实测）",
+  "main": "main.js",
+  "scripts": {
+    "start": "../deps/node_modules/electron/dist/electron.exe ."
+  }
+}
