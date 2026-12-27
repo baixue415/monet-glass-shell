@@ -57,6 +57,20 @@
       </div>
     </div>
 
+    <!-- M6：网络状态条（offline/online 事件自动；Kit .m-alert[banner] 标准件） -->
+    <div id="netBanner" hidden>
+      <div class="m-alert" data-layout="banner" data-tone="warning">
+        <span class="m-alert__icon" data-part="icon"></span>
+        <div class="m-alert__body">
+          <p class="m-alert__title" data-i18n="net.offline.title">网络离线</p>
+          <p class="m-alert__desc" data-i18n="net.offline.desc">本机网络不可用，联网功能不可用。恢复后自动收起。</p>
+        </div>
+        <button type="button" class="m-icon-btn" data-size="sm" data-m-alert-close aria-label="关闭提示" data-i18n-aria="banner.close">
+          <span class="m-icon" data-m-icon="x"></span>
+        </button>
+      </div>
+    </div>
+
     <div class="greet">
       <div class="date"></div>
       <h1></h1>
@@ -225,6 +239,23 @@
 <script src="vendor/monet-kit.js"></script>
 <script src="i18n.js"></script>
 <script src="app.js"></script>
+
+<!-- M6：全局结果页（离线 / 403 / 500；内容由 showResult(kind) 动态填写；Kit .m-error 标准件） -->
+<div class="result-page" id="resultPage" hidden>
+  <div class="m-error" data-error-kind="offline" role="alert">
+    <span class="m-error__icon" data-part="icon" data-m-icon="alert"></span>
+    <div class="m-error__body">
+      <h3 class="m-error__title" id="resultTitle" data-i18n="result.offline.title">当前离线</h3>
+      <p class="m-error__desc" id="resultDesc" data-i18n="result.offline.desc">没有网络连接。检查网络后重试，或稍后再来。</p>
+    </div>
+    <div class="m-error__actions">
+      <button type="button" class="m-btn" data-variant="tonal" data-size="sm" data-m-retry id="resultRetry">
+        <span class="m-icon" data-m-icon="refresh"></span><span data-i18n="result.retry">重试</span>
+      </button>
+      <button type="button" class="m-btn" data-variant="text" data-size="sm" id="resultBack" data-i18n="result.back">返回主界面</button>
+    </div>
+  </div>
+</div>
 
 <!-- ================= M4b：通用确认对话框（Kit 标准件，文案由 confirmAction 动态填写） ================= -->
 <div class="m-dialog" id="dlg-confirm" data-m-dialog>

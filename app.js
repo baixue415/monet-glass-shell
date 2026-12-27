@@ -560,6 +560,53 @@ function syncLangSeg() {
     b.classList.toggle('on', b.dataset.lang === I18N.lang()));
 }
 
+/* ---------------- M6：网络状态条 + 全局结果页（R14 精简 / R4 壳层缺口） ----------------
+   离线 = 真实 offline/online 事件驱动（Electron/浏览器都触发）；横幅自动显隐。
+   全局结果页（offline / 403 / 500）是模板教学标本：showResult(kind) + 重试/返回都关回主界面，
+   供宿主在自己的网络层调用（__glass.result.show('403')）。 */
+function applyNetState(forceOffline) {
+  const el = document.getElementById('netBanner');
+  if (!el) return;
+  // forceOffline：offline/online 事件显式给的结论（合成测试也能驱动）；缺省读 navigator.onLine
+  const offline = typeof forceOffline === 'boolean' ? forceOffline : !navigator.onLine;
+  el.hidden = !offline;
+}
+
+function showResult(kind) {
+  const page = document.getElementById('resultPage');
+  if (!page) return;
+  const k = ['offline', '403', '500'].indexOf(kind) >= 0 ? kind : '500';
+  page.dataset.kind = k;
+  page.querySelector('.m-error').dataset.errorKind = k;
+  document.getElementById('resultTitle').textContent = I18N.t('result.' + k + '.title');
+  document.getElementById('resultDesc').textContent = I18N.t('result.' + k + '.desc');
+  page.hidden = false;
+}
+
+function closeResult() {
+  const page = document.getElementById('resultPage');
+  if (page) page.hidden = true;
+}
+
+function bindNet() {
+  window.addEventListener('offline', () => {
+    applyNetState(true);
+    toast({ title: I18N.t('net.offline.title'), description: I18N.t('net.offline.desc'), tone: 'warning' });
+  });
+  window.addEventListener('online', () => {
+    applyNetState(false);
+    toast({ title: I18N.t('net.online.title'), description: I18N.t('net.online.desc'), tone: 'success' });
+  });
+  const rp = document.getElementById('resultPage');
+  if (rp) {
+    rp.addEventListener('click', e => {
+      if (e.target.closest('#resultBack') || e.target.closest('[data-m-retry]')) closeResult();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !rp.hidden) closeResult();
+    });
+  }
+}
 /* ---------------- R12-PREFS：密度与动效偏好（设置面板 segment 共用） ---------------- */
 function applyPrefs() {
   const root = document.documentElement;
@@ -1665,6 +1712,9 @@ function commandList() {
   ['zh-CN', 'en'].forEach(l => {
     cmds.push({ id: 'lang:' + l, icon: 'list', label: I18N.t('cmd.lang', { name: I18N.t('lang.name.' + l) }), run: () => setLangUI(l) });
   });
+  [['offline', 'offline'], ['403', 'forbidden'], ['500', 'error']].forEach(pair => {
+    cmds.push({ id: 'result:' + pair[0], icon: 'alert', label: I18N.t('cmd.result.' + pair[0]), run: () => showResult(pair[0]) });
+  });
   return cmds;
 }
 
@@ -2104,6 +2154,7 @@ function boot() {
   loadState();                       // ① 先读回上次保存的状态（URL hash 优先，其次 localStorage）
   I18N.init(S.lang);                 // R12：语言解析（?lang= > 存档 lang > 默认 zh-CN），静态文案随之水合
   applyPrefs();                      // R12-PREFS：密度/动效档位落到 <html>（首屏渲染前生效）
+  applyNetState();                   // M6：网络状态条首屏校准（离线启动也能看到横幅）
   const urlView = readViewFromURL(); // ?view= 白名单路由（M4c）：合法则覆盖存档视图，非法忽略
   if (urlView) S.view = urlView;
   bindViewRouting();                 // popstate 回退/前进 + 「复制视图链接」按钮
@@ -2126,6 +2177,7 @@ function boot() {
   bindPacks();
   bindUI();
   bindSync();                        // M5b：storage/BC/focus 监听与横幅按钮（DOM 已就绪）
+  bindNet();                         // M6：offline/online 监听 + 结果页交互
 
   syncSnapshot();                    // ② 再解析成运行时快照（含 seedMode/manualSeed），取色前必须就位
   drawWallpaper();
@@ -2189,6 +2241,8 @@ window.__glass = {
     set: setPrefsUI,
     get: () => ({ density: S.density, motion: S.motion }),
   },
+  // M6：全局结果页（宿主在自己的网络层调用 show('403') 等）
+  result: { show: showResult, close: closeResult },
   get data() { return JSON.parse(JSON.stringify(DATA)); },
   get state() {
     return {

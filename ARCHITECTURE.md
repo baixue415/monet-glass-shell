@@ -57,6 +57,7 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 | i18n | `i18n.js`（MGS_I18N 字典 / t / hydrateStatic / setLang / init）（R12） | zh-CN + en 全量字典（193+16 key × 2，key 集合一致由 smoke 断言）；静态 `data-i18n*` 水合 + 动态 `I18N.t()`；语言解析 `?lang=` > 存档 `lang` > 默认 zh-CN；`setLang` → `<html lang>` + onChange（重渲染 + 落盘广播）；业务文案在 demo-data（数据层），不进字典 |
 | 偏好（密度/动效） | `applyPrefs` `setPrefsUI` `syncPrefsSeg`（R12-PREFS） | 存档 `density`（compact/normal/spacious）/ `motion`（system/reduce/full）→ `<html>` 属性 → kit 0.5.0 密度令牌 + 动效三态 + shell override 块；44px 热区与字号不缩；切换走 saveState/rev 广播（跨标签横幅采用跟随）；`__glass.prefs` |
 | Electron 套壳 | `electron/main.js` + `test/electron.js`（v0.5.0） | `app://mgs` 特权协议 serve 项目根（真 localStorage + 同源 BroadcastChannel，file:// hash 兜底保留）；`--windows=N` / `--show` / `--user-data-dir=`；运行时装在 `electron/deps/`（非祖先目录，避免 npm shim 遮蔽内置模块）；自动化 spawn 清 `ELECTRON_RUN_AS_NODE`；实测 16 断言（docs/ELECTRON.md） |
+| 网络 / 结果页 | `applyNetState` `showResult` `bindNet`（M6） | offline/online 事件 → `#netBanner`（Kit banner warning）自动显隐 + toast；`showResult(kind)`（offline/403/500）→ 全屏 `#resultPage`（Kit .m-error）+ 重试/返回/Esc；宿主网络层挂 `__glass.result.show(kind)`；命令面板三条演示命令 |
 | 命令面板 | `commandList` `bindCmdPalette`（M4f） | 命令框聚焦 / 输入弹出 `#cmdPalette`：切视图 / 预设 / 撤销重做 / 明暗 / 设置 / 导出；执行 = 模拟点击既有标准入口（撤销栈 / 落盘单源）；↑↓ / Enter / Esc；命令清单按 `MGS_DATA` 动态生成 |
 | 反馈 | `toast` `confirmAction`（M4b） | Kit toast（success/error/warning，导入失败带重试）；「恢复推荐值 / 清除覆盖」走确认对话框 |
 | 壁纸 | `drawWallpaper` `setWall` | 生成/绘制到离屏 canvas |

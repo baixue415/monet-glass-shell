@@ -970,6 +970,45 @@ function eq(actual, expected, name) {
     ok(pE.attr === 'spacious' && pE.d === '1.15', 'R12 偏好：跨标签采用跟随密度偏好（rev 广播语义一致）', JSON.stringify(pE));
     await fresh();
 
+    /* ---------- M6：网络状态条与全局结果页 ---------- */
+    console.log('\n[14i] M6 网络状态与结果页');
+    await fresh();
+    // A. offline 事件 → 状态条出现（i18n 标题）；online → 收起 + toast
+    await cdp.eval(`window.dispatchEvent(new Event('offline'))`);
+    await sleep(200);
+    const nn1 = await cdp.eval(`(() => { const b = document.getElementById('netBanner'); const t = document.querySelector('.m-toast'); return { shown: !b.hidden, title: b.querySelector('.m-alert__title').textContent, online: navigator.onLine, toast: t && t.dataset.tone }; })()`);
+    ok(nn1.shown === true && nn1.title === '网络离线' && nn1.toast === 'warning', 'M6：offline 事件 → 状态条出现 + warning toast', JSON.stringify(nn1));
+    await cdp.eval(`window.dispatchEvent(new Event('online'))`);
+    await sleep(200);
+    const nn2 = await cdp.eval(`(() => { const b = document.getElementById('netBanner'); const t = document.querySelector('.m-toast'); return { shown: !b.hidden, toast: t && t.dataset.tone, title: t && t.querySelector('.m-toast__title')?.textContent }; })()`);
+    ok(nn2.shown === false && nn2.toast === 'success' && nn2.title === '网络已恢复', 'M6：online 事件 → 状态条收起 + success toast', JSON.stringify(nn2));
+    // B. 结果页三态（命令面板触发 → m-error 内容正确 → 重试/返回/Esc 关闭）
+    const openResult = async q => {
+      await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.focus(); i.value = ${JSON.stringify(q)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      await sleep(200);
+      await cdp.eval(`(() => { const i = document.getElementById('cmdInput'); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); })()`);
+      await sleep(350);
+    };
+    await openResult('演示结果页 · 离线');
+    const rs1 = await cdp.eval(`(() => { const p = document.getElementById('resultPage'); return { shown: !p.hidden, kind: p.dataset.kind, title: document.getElementById('resultTitle').textContent, errKind: p.querySelector('.m-error').dataset.errorKind }; })()`);
+    ok(rs1.shown === true && rs1.kind === 'offline' && rs1.title === '当前离线' && rs1.errKind === 'offline', 'M6：结果页 · 离线（m-error kind 与文案正确）', JSON.stringify(rs1));
+    await cdp.eval(`document.getElementById('resultRetry').click()`);
+    await sleep(200);
+    ok(await cdp.eval(`document.getElementById('resultPage').hidden`) === true, 'M6：重试 = 关回主界面（演示无真实请求）');
+    await openResult('演示结果页 · 403');
+    const rs2 = await cdp.eval(`(() => ({ shown: !document.getElementById('resultPage').hidden, title: document.getElementById('resultTitle').textContent }))()`);
+    ok(rs2.shown === true && rs2.title === '没有权限', 'M6：结果页 · 403 无权限', JSON.stringify(rs2));
+    await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
+    await sleep(200);
+    ok(await cdp.eval(`document.getElementById('resultPage').hidden`) === true, 'M6：Esc 关闭结果页');
+    await openResult('演示结果页 · 500');
+    const rs3 = await cdp.eval(`(() => ({ shown: !document.getElementById('resultPage').hidden, title: document.getElementById('resultTitle').textContent, back: !!document.getElementById('resultBack') }))()`);
+    ok(rs3.shown === true && rs3.title === '出错了' && rs3.back === true, 'M6：结果页 · 500 出错（含返回主界面动作）', JSON.stringify(rs3));
+    await cdp.eval(`document.getElementById('resultBack').click()`);
+    await sleep(200);
+    ok(await cdp.eval(`document.getElementById('resultPage').hidden`) === true, 'M6：返回主界面关闭结果页');
+    await fresh();
+
     // ================= 13. 全程异常汇总 =================
     console.log('\n[13] 运行期异常');
     ok(errors.length === 0, '全程无未捕获异常 / console.error', errors.slice(0, 5).join(' | '));

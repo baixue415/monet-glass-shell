@@ -663,3 +663,10 @@ html[data-density="spacious"] .pcard{padding:18px}
   body:not(.light){--line:rgba(255,255,255,.35)}
   body.light{--line:rgba(0,0,0,.4)}
 }
+
+
+/* ---------- M6：全局结果页（离线 / 403 / 500；全屏 overlay + Kit .m-error） ---------- */
+.result-page{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;
+  background:color-mix(in srgb, var(--fg) 8%, transparent);backdrop-filter:blur(14px)}
+.result-page .m-error{max-width:520px;background:color-mix(in srgb, var(--bg) 88%, transparent);box-shadow:var(--shadow)}
+.result-page[hidden]{display:none!important}
