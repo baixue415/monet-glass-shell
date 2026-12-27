@@ -12,6 +12,24 @@
 
 ---
 
+## v0.4.0 · 2026-12-27 · R12-PREFS：界面密度 + 减少动效（Q42 第二半，R12 全部收口）
+
+**做了什么**（依赖 kit 0.5.0 密度令牌正规化，vendor/kit.css 已同步）
+- **设置面板两个偏好 segment**（shead-act，与语言 segment 并列）：「界面密度」紧凑 / 标准 / 宽松（`data-density=compact|normal|spacious`）、「减少动效」跟随系统 / 减少动画 / 完整动画（`data-motion=system|reduce|full`）；i18n 字典 +16 键（zh/en），切换出 toast。
+- **密度生效链**：`html[data-density]` → kit 0.5.0 令牌层（Kit 组件间距/控件高随档缩放）+ shell app.css override 块（设置面板 sbody/shead/cols/col-left/section h3/sl/pack/pcard 主区块，紧凑/宽松两档 ~16 条）；**44px 热区与字号阶不缩**。
+- **减少动效生效链**：`html[data-motion]` → kit 动效三态（reduce 强制停过渡/动画；full 可豁免 OS 减少）。
+- **存档 v2 新增 `density` / `motion` 字段**：sanitizeState 枚举校验（非法丢弃回默认）→ applySanitizedState（boot/adopt 不落盘）→ syncControls 保持 `<html>` 属性与 segment 高亮；UI 切换走 saveState + rev 广播——**跨标签横幅采用即跟随偏好**（与外观/语言同语义）；`__glass.prefs = { set, get }` 钩子。
+- `prefers-contrast: more` shell 侧消费：outline-variant 强化到 outline + `--line` 分明暗模式强化。
+- `npm run check`：verify **5,279** ✓、smoke 184 → **192** ✓（+8：密度三档 data-density/--m-density/控件高缩放/44px 不缩/toast、存档持久化刷新恢复、动效三态 reduce 停过渡/full 恢复、非法值回退不炸、跨标签采用跟随偏好）。
+
+**为什么这么定（D22）**
+- 密度正规化放 kit 令牌层（kit 0.5.0，`--m-density` 乘数沿用 `--m-radius` 先例）：Kit 组件与壳一体响应，不做第二套密度系统；标准档 = 1 → 渲染零变化。
+- 密度不缩字号、不缩 44px 热区：可读性与触达是无障碍不变量。
+- 动效三态而非开关：`full` 让「OS 要求减少」的场景仍可豁免（演示/截图）；`prefers-contrast` 无手动开关（系统偏好已是正确来源）。
+
+**验收**：`npm run check` 全绿（verify 5,279 / smoke 192）；`shell.html` 636 KB。勘测订正：计划稿称 `--m-h-*`「0 定义」为勘测工具误报——实际已有定义（28/34/40px），密度工作将其 calc 化，标准档零视觉变化。
+
+---
 ## v0.3.0 · 2026-12-27 · R12：i18n 文案字典与语言切换（Q42 第一半）
 
 **做了什么**

@@ -54,7 +54,8 @@ demo-data.js ──▶ window.MGS_DATA ──▶ DATA ──▶ renderNav / rend
 | 路由 | `pushView` `readViewFromURL` `bindViewRouting`（M4c） | `?view=` 白名单（canonical id）+ pushState/popstate；只管视图、与 `#s=` 并存；file:// 不 pushState；`?view=` 合法覆盖存档视图、非法忽略 |
 | 撤销 | `intentUndo` `undoUser` `redoUser`（M4e） | 快照双栈（上限 50）：外观意图入栈（滑杆拖动 400ms 合并）、Ctrl+Z / Ctrl+Shift+Z、还原 = applyUserSnapshot（重取色 + apply + 落盘）；文本输入不劫持 |
 | 跨标签同步 | `syncBroadcast` `noteRemoteState` `adoptRemoteState` `keepRemoteState` `bindSync`（M5b） | 存档带 `rev/savedAt`；BroadcastChannel + storage 事件 + focus/可见性 rev 对账三路；收到变更只出 `#syncBanner` 横幅（Kit .m-alert[banner]）：采用 = 读回净化应用不回写不广播（防乒乓）、保持 = 忽略该 rev 直到对方再改；不做字段级合并 |
-| i18n | `i18n.js`（MGS_I18N 字典 / t / hydrateStatic / setLang / init）（R12） | zh-CN + en 全量字典（193 key × 2，key 集合一致由 smoke 断言）；静态 `data-i18n*` 水合 + 动态 `I18N.t()`；语言解析 `?lang=` > 存档 `lang` > 默认 zh-CN；`setLang` → `<html lang>` + onChange（重渲染 + 落盘广播）；业务文案在 demo-data（数据层），不进字典 |
+| i18n | `i18n.js`（MGS_I18N 字典 / t / hydrateStatic / setLang / init）（R12） | zh-CN + en 全量字典（193+16 key × 2，key 集合一致由 smoke 断言）；静态 `data-i18n*` 水合 + 动态 `I18N.t()`；语言解析 `?lang=` > 存档 `lang` > 默认 zh-CN；`setLang` → `<html lang>` + onChange（重渲染 + 落盘广播）；业务文案在 demo-data（数据层），不进字典 |
+| 偏好（密度/动效） | `applyPrefs` `setPrefsUI` `syncPrefsSeg`（R12-PREFS） | 存档 `density`（compact/normal/spacious）/ `motion`（system/reduce/full）→ `<html>` 属性 → kit 0.5.0 密度令牌 + 动效三态 + shell override 块；44px 热区与字号不缩；切换走 saveState/rev 广播（跨标签横幅采用跟随）；`__glass.prefs` |
 | 命令面板 | `commandList` `bindCmdPalette`（M4f） | 命令框聚焦 / 输入弹出 `#cmdPalette`：切视图 / 预设 / 撤销重做 / 明暗 / 设置 / 导出；执行 = 模拟点击既有标准入口（撤销栈 / 落盘单源）；↑↓ / Enter / Esc；命令清单按 `MGS_DATA` 动态生成 |
 | 反馈 | `toast` `confirmAction`（M4b） | Kit toast（success/error/warning，导入失败带重试）；「恢复推荐值 / 清除覆盖」走确认对话框 |
 | 壁纸 | `drawWallpaper` `setWall` | 生成/绘制到离屏 canvas |

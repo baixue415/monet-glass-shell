@@ -71,6 +71,8 @@ const S = {
   manualSeed: 0,
   rev: 0,          // M5b：存档版本号，跨标签据此判断谁更新
   savedAt: null,   // M5b：最近一次写入时间戳（横幅显示 HH:mm）
+  density: 'normal',   // R12：界面密度档（compact/normal/spacious）
+  motion: 'system',    // R12：动效偏好（system/reduce/full）
   candidates: [],
   lastQ: null,
   mode: 'dark',
@@ -318,6 +320,9 @@ function sanitizeState(d) {
   if (Number.isFinite(+d.savedAt)) out.savedAt = +d.savedAt;
   // R12：语言偏好（枚举校验——字典里有的语言才放行）
   if (typeof d.lang === 'string' && I18N.languages().indexOf(d.lang) >= 0) out.lang = d.lang;
+  // R12-PREFS：密度与动效偏好（枚举校验）
+  if (['compact', 'normal', 'spacious'].indexOf(d.density) >= 0) out.density = d.density;
+  if (['system', 'reduce', 'full'].indexOf(d.motion) >= 0) out.motion = d.motion;
   return out;
 }
 
@@ -378,7 +383,9 @@ function saveState() {
       auto: S.auto,
       wall: S.img ? null : S.wall,
       view: S.view || '概览',
-      lang: I18N.lang()
+      lang: I18N.lang(),
+      density: S.density,
+      motion: S.motion
     };
     // M5b：每次写入自增版本号——跨标签按 rev 判断谁更新；savedAt 供横幅显示 HH:mm
     S.rev = (S.rev || 0) + 1;
@@ -434,6 +441,8 @@ function applySanitizedState(st) {
   if (st.rev) S.rev = st.rev;          // M5b：以存档里的版本号为准
   if (st.savedAt) S.savedAt = st.savedAt;
   if (st.lang) S.lang = st.lang;   // R12：存档语言（boot 时由 I18N.init 统一应用）
+  if (st.density) S.density = st.density;   // R12-PREFS
+  if (st.motion) S.motion = st.motion;
 }
 
 /* ---------------- M5b：跨标签同步（R10 / Q41） ----------------
@@ -549,6 +558,29 @@ function setLangUI(lang) {
 function syncLangSeg() {
   document.querySelectorAll('#langSeg button').forEach(b =>
     b.classList.toggle('on', b.dataset.lang === I18N.lang()));
+}
+
+/* ---------------- R12-PREFS：密度与动效偏好（设置面板 segment 共用） ---------------- */
+function applyPrefs() {
+  const root = document.documentElement;
+  if (S.density === 'normal') delete root.dataset.density; else root.dataset.density = S.density;
+  if (S.motion === 'system') delete root.dataset.motion; else root.dataset.motion = S.motion;
+}
+
+function setPrefsUI(kind, val) {
+  const allowed = kind === 'density' ? ['compact', 'normal', 'spacious'] : ['system', 'reduce', 'full'];
+  if (allowed.indexOf(val) < 0 || S[kind] === val) return;
+  S[kind] = val;
+  applyPrefs();
+  saveState();
+  toast({ title: I18N.t(kind === 'density' ? 'toast.density' : 'toast.motion', { mode: I18N.t('prefs.' + kind + '.' + val) }), tone: 'info' });
+}
+
+function syncPrefsSeg() {
+  document.querySelectorAll('#densitySeg button').forEach(b =>
+    b.classList.toggle('on', b.dataset.density === S.density));
+  document.querySelectorAll('#motionSeg button').forEach(b =>
+    b.classList.toggle('on', b.dataset.motion === S.motion));
 }
 
 /* 语言切换的动态 UI 重渲染（静态部分由 I18N.hydrateStatic 负责；boot 期间动态渲染稍后按当前语言进行） */
@@ -961,6 +993,8 @@ function updateLabels() {
 }
 
 function syncControls() {
+  applyPrefs();      // R12-PREFS：密度/动效档位保持落在 <html> 上（含 adopt / 语言切换路径）
+  syncPrefsSeg();
   document.querySelectorAll('.sl').forEach(sl => {
     const k = sl.dataset.k;
     const input = sl.querySelector('input');
@@ -1049,6 +1083,12 @@ function bindUI() {
     if (!b) return;
     setLangUI(b.dataset.lang);
   });
+
+  // R12-PREFS：密度与动效 segment
+  document.querySelectorAll('#densitySeg button').forEach(b =>
+    b.addEventListener('click', () => setPrefsUI('density', b.dataset.density)));
+  document.querySelectorAll('#motionSeg button').forEach(b =>
+    b.addEventListener('click', () => setPrefsUI('motion', b.dataset.motion)));
 
   const ms = document.getElementById('modeSeg');
   if (ms) ms.addEventListener('click', e => {
@@ -2063,6 +2103,7 @@ function boot() {
 
   loadState();                       // ① 先读回上次保存的状态（URL hash 优先，其次 localStorage）
   I18N.init(S.lang);                 // R12：语言解析（?lang= > 存档 lang > 默认 zh-CN），静态文案随之水合
+  applyPrefs();                      // R12-PREFS：密度/动效档位落到 <html>（首屏渲染前生效）
   const urlView = readViewFromURL(); // ?view= 白名单路由（M4c）：合法则覆盖存档视图，非法忽略
   if (urlView) S.view = urlView;
   bindViewRouting();                 // popstate 回退/前进 + 「复制视图链接」按钮
@@ -2142,6 +2183,11 @@ window.__glass = {
     note: noteRemoteState,          // 直接走一遍「收到远端变更」的处理（测试模拟 BC 消息）
     adopt: () => adoptRemoteState(),
     keep: keepRemoteState,
+  },
+  // R12-PREFS：密度与动效偏好（测试/宿主钩子）
+  prefs: {
+    set: setPrefsUI,
+    get: () => ({ density: S.density, motion: S.motion }),
   },
   get data() { return JSON.parse(JSON.stringify(DATA)); },
   get state() {

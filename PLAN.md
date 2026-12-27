@@ -61,7 +61,7 @@
 | R9 | 视图 URL 路由 + 历史：`?view=` 白名单、pushState/popstate、复制视图链接 | B | §5.2 / G1 / G6 / 标准 9 | Q40 | backlog |
 | R10 | 跨标签同步 + 恢复提示（storage/BroadcastChannel；已恢复横幅保留/丢弃） | B | §5.2 / G2 / G3 | Q41 | M5 排期（docs/M5-PLAN.md M5b） |
 | R11 | 导入预检/差异预览、导出可靠文件下载与失败兜底、快捷键帮助 `?` | B | §4.3 / E8 / E9 / H2 | Q26, Q36 | M5 排期（docs/M5-PLAN.md M5c） |
-| R12 | 文案字典（i18n-ready）+ 语言/密度/无障碍偏好补全 | B | §5.4 / H8 / J1 | Q42 | ◐ i18n 半边 done（2026-12-27，docs/R12-I18N.md，shell 0.3.0）；密度/无障碍偏好 → M6 |
+| R12 | 文案字典（i18n-ready）+ 语言/密度/无障碍偏好补全 | B | §5.4 / H8 / J1 | Q42 | ✅ 全部完成（i18n shell 0.3.0；密度/减少动效 shell 0.4.0 + kit 0.5.0，docs/R12-PREFS.md） |
 | R13 | 命令面板升级：命令框从过滤→可执行命令（切视图/预设/导出/设置），带反馈 | B–C | §1 L3 / §6.1 | — | backlog |
 | R14 | 状态实验室 + 故障注入（开发页切空/载/错/无权限/部分成功；`?fault=storage/url/pack/data`） | B（可选） | S3-7 / S3-8 | Q31 | backlog |
 | R15 | 外观调参撤销/重做（连续试探→随时反悔；预设/滑杆/槽/色卡入撤销栈，原子回滚） | B（可选，大） | §4.3 / §9 | Q36 | backlog |

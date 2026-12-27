@@ -67,7 +67,7 @@
 </style>
 <style>
 /* ============================================================
-   MGS vendor · 单源副本（M4b，2026-12-26）：复制自 monet-ui-kit v0.4.0 kit.css
+   MGS vendor · 单源副本（R12-PREFS，2026-12-27）：复制自 monet-ui-kit v0.5.0 styles/kit.css
    同步规则：先改 monet-ui-kit 侧文件（那边有契约自检/回归），再复制覆盖到这里；不要在这里改。
    ============================================================ */
 /* ==========================================================================
@@ -92,18 +92,18 @@
   --m-fs-4xl: 19px;
   --m-fs: var(--m-fs-md);
   /* 间距阶（2px 半步只给紧凑件）；padding / margin / gap 的偶数值走这些令牌 */
-  --m-space-0-5: 2px;
-  --m-space-1: 4px;
-  --m-space-1-5: 6px;
-  --m-space-2: 8px;
-  --m-space-2-5: 10px;
-  --m-space-3: 12px;
-  --m-space-3-5: 14px;
-  --m-space-4: 16px;
-  --m-space-4-5: 18px;
-  --m-space-5: 20px;
-  --m-space-6: 24px;
-  --m-space-8: 32px;
+  --m-space-0-5: calc(2px * var(--m-density));
+  --m-space-1: calc(4px * var(--m-density));
+  --m-space-1-5: calc(6px * var(--m-density));
+  --m-space-2: calc(8px * var(--m-density));
+  --m-space-2-5: calc(10px * var(--m-density));
+  --m-space-3: calc(12px * var(--m-density));
+  --m-space-3-5: calc(14px * var(--m-density));
+  --m-space-4: calc(16px * var(--m-density));
+  --m-space-4-5: calc(18px * var(--m-density));
+  --m-space-5: calc(20px * var(--m-density));
+  --m-space-6: calc(24px * var(--m-density));
+  --m-space-8: calc(32px * var(--m-density));
   /* 层级阶（kit.css 内禁止再出现数字 z-index / --z-index 字面量） */
   --m-z-select: 62;
   --m-z-menu: 64;
@@ -116,18 +116,23 @@
   --m-touch-min: 44px;
   --m-alpha: 0.72;
   --m-blur: 18px;
+  --m-density: 1;   /* R12/S2-7：界面密度档（html[data-density=compact 0.85 / spacious 1.15]）；影响间距与控件高，字号阶与 44px 热区不随密度缩 */
   --m-radius: 1;
   --m-r-xs: calc(7px * var(--m-radius));
   --m-r-sm: calc(10px * var(--m-radius));
   --m-r-md: calc(14px * var(--m-radius));
   --m-r-lg: calc(20px * var(--m-radius));
   --m-r-full: 999px;
-  --m-h-sm: 28px;
-  --m-h-md: 34px;
-  --m-h-lg: 40px;
+  --m-h-sm: calc(28px * var(--m-density));
+  --m-h-md: calc(34px * var(--m-density));
+  --m-h-lg: calc(40px * var(--m-density));
   --m-speed: 150ms;
   --m-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 }
+
+/* 密度档开关（R12/S2-7）：html[data-density] 驱动 --m-density；字号阶与 44px 热区不随密度缩 */
+:root[data-density="compact"] { --m-density: 0.85; }
+:root[data-density="spacious"] { --m-density: 1.15; }
 
 [hidden] { display: none !important; }
 
@@ -690,19 +695,49 @@
 @keyframes m-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes m-pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes m-skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-@media (prefers-reduced-motion: no-preference) {
-  .m-dialog [data-part="content"][data-state="open"] { animation: m-dialog-in 190ms var(--m-ease); }
-  .m-dialog [data-part="backdrop"][data-state="open"] { animation: m-fade-in 190ms ease; }
-  .m-select [data-part="content"][data-state="open"],
-  .m-menu [data-part="content"][data-state="open"],
-  .m-tooltip [data-part="content"][data-state="open"],
-  .m-popover [data-part="content"][data-state="open"] { animation: m-pop-in 150ms var(--m-ease); }
-  .m-skeleton { animation: m-skeleton-pulse 1.4s ease-in-out infinite; }
-}
+/* 动效（R12/S2-7）：默认开；OS 减少偏好或 html[data-motion="reduce"] 时关；html[data-motion="full"] 可豁免 OS 减少 */
+.m-dialog [data-part="content"][data-state="open"] { animation: m-dialog-in 190ms var(--m-ease); }
+.m-dialog [data-part="backdrop"][data-state="open"] { animation: m-fade-in 190ms ease; }
+.m-select [data-part="content"][data-state="open"],
+.m-menu [data-part="content"][data-state="open"],
+.m-tooltip [data-part="content"][data-state="open"],
+.m-popover [data-part="content"][data-state="open"] { animation: m-pop-in 150ms var(--m-ease); }
+.m-skeleton { animation: m-skeleton-pulse 1.4s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
-  .m-btn, .m-icon-btn, .m-switch__track, .m-switch__thumb, .m-select__trigger, .m-tabs__trigger,
-  .m-menu__item, .m-menu [data-part="trigger"] .m-icon, .m-select [data-part="indicator"], .m-slider__input { transition: none !important; }
-  .m-btn[aria-busy="true"]::before, .m-save__spinner { animation: none; }
+  html:not([data-motion="full"]) .m-btn, html:not([data-motion="full"]) .m-icon-btn,
+  html:not([data-motion="full"]) .m-switch__track, html:not([data-motion="full"]) .m-switch__thumb,
+  html:not([data-motion="full"]) .m-select__trigger, html:not([data-motion="full"]) .m-tabs__trigger,
+  html:not([data-motion="full"]) .m-menu__item, html:not([data-motion="full"]) .m-menu [data-part="trigger"] .m-icon,
+  html:not([data-motion="full"]) .m-select [data-part="indicator"], html:not([data-motion="full"]) .m-slider__input { transition: none !important; }
+  html:not([data-motion="full"]) .m-btn[aria-busy="true"]::before,
+  html:not([data-motion="full"]) .m-save__spinner,
+  html:not([data-motion="full"]) .m-dialog [data-part="content"][data-state="open"],
+  html:not([data-motion="full"]) .m-dialog [data-part="backdrop"][data-state="open"],
+  html:not([data-motion="full"]) .m-select [data-part="content"][data-state="open"],
+  html:not([data-motion="full"]) .m-menu [data-part="content"][data-state="open"],
+  html:not([data-motion="full"]) .m-tooltip [data-part="content"][data-state="open"],
+  html:not([data-motion="full"]) .m-popover [data-part="content"][data-state="open"],
+  html:not([data-motion="full"]) .m-skeleton { animation: none; }
+}
+html[data-motion="reduce"] .m-btn, html[data-motion="reduce"] .m-icon-btn,
+html[data-motion="reduce"] .m-switch__track, html[data-motion="reduce"] .m-switch__thumb,
+html[data-motion="reduce"] .m-select__trigger, html[data-motion="reduce"] .m-tabs__trigger,
+html[data-motion="reduce"] .m-menu__item, html[data-motion="reduce"] .m-menu [data-part="trigger"] .m-icon,
+html[data-motion="reduce"] .m-select [data-part="indicator"], html[data-motion="reduce"] .m-slider__input { transition: none !important; }
+html[data-motion="reduce"] .m-btn[aria-busy="true"]::before,
+html[data-motion="reduce"] .m-save__spinner,
+html[data-motion="reduce"] .m-dialog [data-part="content"][data-state="open"],
+html[data-motion="reduce"] .m-dialog [data-part="backdrop"][data-state="open"],
+html[data-motion="reduce"] .m-select [data-part="content"][data-state="open"],
+html[data-motion="reduce"] .m-menu [data-part="content"][data-state="open"],
+html[data-motion="reduce"] .m-tooltip [data-part="content"][data-state="open"],
+html[data-motion="reduce"] .m-popover [data-part="content"][data-state="open"],
+html[data-motion="reduce"] .m-skeleton { animation: none !important; }
+
+/* 高对比偏好（R12）：outline-variant 强化到 outline 一档（roles 是 inline 写在 :root 的，body 层覆盖可传导到所有组件） */
+@media (prefers-contrast: more) {
+  body { --md-sys-color-outline-variant: var(--md-sys-color-outline); }
 }
 
 /* ---------- 触控热区：coarse 指针下所有交互件 ≥ 44px（--m-touch-min） ---------- */
@@ -963,7 +998,7 @@ body.debug .hint{display:inline-block}
 .shead{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:20px}
 .shead h2{margin:0 0 7px;font-size:22px;font-weight:500}
 .shead p{margin:0;font-size:11.5px;color:var(--fg3);max-width:640px}
-.shead-act{display:flex;gap:8px;flex:none}
+.shead-act{display:flex;gap:8px;flex:none;flex-wrap:wrap}
 .btn{
   height:30px;padding:0 12px;border-radius:8px;font-size:11.5px;
   background:color-mix(in srgb, var(--fg) 6%, transparent);border:1px solid var(--line);
@@ -1365,6 +1400,33 @@ body.light .pack.on .dot{background:var(--primary)}
 .help-list li:last-child{border-bottom:0}
 .help-list kbd{flex:none;min-width:88px;text-align:center}
 
+
+/* ---------- R12-PREFS：界面密度（kit 0.5.0 令牌层已覆盖 Kit 组件；此处为壳自有区块） ---------- */
+html[data-density="compact"] .sbody{padding:26px 30px}
+html[data-density="compact"] .shead{margin-bottom:14px;gap:14px}
+html[data-density="compact"] .cols{gap:28px}
+html[data-density="compact"] .col-left{gap:12px}
+html[data-density="compact"] .col-left section h3{margin-bottom:8px}
+html[data-density="compact"] .sl{margin-bottom:8px}
+html[data-density="compact"] .sl-h{margin-bottom:6px}
+html[data-density="compact"] .pack{padding:6px 8px;gap:7px}
+html[data-density="compact"] .pcard{padding:10px}
+html[data-density="spacious"] .sbody{padding:44px 50px}
+html[data-density="spacious"] .shead{margin-bottom:26px}
+html[data-density="spacious"] .cols{gap:50px}
+html[data-density="spacious"] .col-left{gap:22px}
+html[data-density="spacious"] .col-left section h3{margin-bottom:14px}
+html[data-density="spacious"] .sl{margin-bottom:16px}
+html[data-density="spacious"] .pack{padding:10px 12px}
+html[data-density="spacious"] .pcard{padding:18px}
+
+/* ---------- R12-PREFS：高对比偏好（outline-variant 强化到 outline；--line 分模式强化） ---------- */
+@media (prefers-contrast: more) {
+  body{--md-sys-color-outline-variant:var(--md-sys-color-outline)}
+  body:not(.light){--line:rgba(255,255,255,.35)}
+  body.light{--line:rgba(0,0,0,.4)}
+}
+
 </style>
 </head>
 <body>
@@ -1462,6 +1524,16 @@ body.light .pack.on .dot{background:var(--primary)}
         <div class="modeseg" id="langSeg" title="Language"><i class="ind"></i>
           <button data-lang="zh-CN" data-i18n="settings.lang.zh">中文</button>
           <button data-lang="en" data-i18n="settings.lang.en">English</button>
+        </div>
+        <div class="modeseg" id="densitySeg" title="Density"><i class="ind"></i>
+          <button data-density="compact" data-i18n="prefs.density.compact">紧凑</button>
+          <button data-density="normal" data-i18n="prefs.density.normal">标准</button>
+          <button data-density="spacious" data-i18n="prefs.density.spacious">宽松</button>
+        </div>
+        <div class="modeseg" id="motionSeg" title="Motion"><i class="ind"></i>
+          <button data-motion="system" data-i18n="prefs.motion.system">跟随系统</button>
+          <button data-motion="reduce" data-i18n="prefs.motion.reduce">减少动画</button>
+          <button data-motion="full" data-i18n="prefs.motion.full">完整动画</button>
         </div>
         <button class="btn" id="exportBtn" data-i18n="settings.export">导出覆盖包</button>
         <button class="btn primary" id="resetBtn" data-i18n="settings.reset">恢复推荐值</button>
@@ -2043,6 +2115,14 @@ const DICT = {
     'settings.lang.label': '语言',
     'settings.lang.zh': '中文',
     'settings.lang.en': 'English',
+    'prefs.density.compact': '紧凑',
+    'prefs.density.normal': '标准',
+    'prefs.density.spacious': '宽松',
+    'prefs.motion.system': '跟随系统',
+    'prefs.motion.reduce': '减少动画',
+    'prefs.motion.full': '完整动画',
+    'toast.density': '界面密度 · {mode}',
+    'toast.motion': '减少动效 · {mode}',
     'settings.wall.h3': '壁纸',
     'settings.packs.h3': '皮肤包',
     'settings.packImport': '导入 .pack',
@@ -2240,6 +2320,14 @@ const DICT = {
     'settings.lang.label': 'Language',
     'settings.lang.zh': '中文',
     'settings.lang.en': 'English',
+    'prefs.density.compact': 'Compact',
+    'prefs.density.normal': 'Standard',
+    'prefs.density.spacious': 'Spacious',
+    'prefs.motion.system': 'Follow system',
+    'prefs.motion.reduce': 'Reduce motion',
+    'prefs.motion.full': 'Full animation',
+    'toast.density': 'Density · {mode}',
+    'toast.motion': 'Motion · {mode}',
     'settings.wall.h3': 'Wallpaper',
     'settings.packs.h3': 'Skin packs',
     'settings.packImport': 'Import .pack',
@@ -2500,6 +2588,8 @@ const S = {
   manualSeed: 0,
   rev: 0,          // M5b：存档版本号，跨标签据此判断谁更新
   savedAt: null,   // M5b：最近一次写入时间戳（横幅显示 HH:mm）
+  density: 'normal',   // R12：界面密度档（compact/normal/spacious）
+  motion: 'system',    // R12：动效偏好（system/reduce/full）
   candidates: [],
   lastQ: null,
   mode: 'dark',
@@ -2747,6 +2837,9 @@ function sanitizeState(d) {
   if (Number.isFinite(+d.savedAt)) out.savedAt = +d.savedAt;
   // R12：语言偏好（枚举校验——字典里有的语言才放行）
   if (typeof d.lang === 'string' && I18N.languages().indexOf(d.lang) >= 0) out.lang = d.lang;
+  // R12-PREFS：密度与动效偏好（枚举校验）
+  if (['compact', 'normal', 'spacious'].indexOf(d.density) >= 0) out.density = d.density;
+  if (['system', 'reduce', 'full'].indexOf(d.motion) >= 0) out.motion = d.motion;
   return out;
 }
 
@@ -2807,7 +2900,9 @@ function saveState() {
       auto: S.auto,
       wall: S.img ? null : S.wall,
       view: S.view || '概览',
-      lang: I18N.lang()
+      lang: I18N.lang(),
+      density: S.density,
+      motion: S.motion
     };
     // M5b：每次写入自增版本号——跨标签按 rev 判断谁更新；savedAt 供横幅显示 HH:mm
     S.rev = (S.rev || 0) + 1;
@@ -2863,6 +2958,8 @@ function applySanitizedState(st) {
   if (st.rev) S.rev = st.rev;          // M5b：以存档里的版本号为准
   if (st.savedAt) S.savedAt = st.savedAt;
   if (st.lang) S.lang = st.lang;   // R12：存档语言（boot 时由 I18N.init 统一应用）
+  if (st.density) S.density = st.density;   // R12-PREFS
+  if (st.motion) S.motion = st.motion;
 }
 
 /* ---------------- M5b：跨标签同步（R10 / Q41） ----------------
@@ -2978,6 +3075,29 @@ function setLangUI(lang) {
 function syncLangSeg() {
   document.querySelectorAll('#langSeg button').forEach(b =>
     b.classList.toggle('on', b.dataset.lang === I18N.lang()));
+}
+
+/* ---------------- R12-PREFS：密度与动效偏好（设置面板 segment 共用） ---------------- */
+function applyPrefs() {
+  const root = document.documentElement;
+  if (S.density === 'normal') delete root.dataset.density; else root.dataset.density = S.density;
+  if (S.motion === 'system') delete root.dataset.motion; else root.dataset.motion = S.motion;
+}
+
+function setPrefsUI(kind, val) {
+  const allowed = kind === 'density' ? ['compact', 'normal', 'spacious'] : ['system', 'reduce', 'full'];
+  if (allowed.indexOf(val) < 0 || S[kind] === val) return;
+  S[kind] = val;
+  applyPrefs();
+  saveState();
+  toast({ title: I18N.t(kind === 'density' ? 'toast.density' : 'toast.motion', { mode: I18N.t('prefs.' + kind + '.' + val) }), tone: 'info' });
+}
+
+function syncPrefsSeg() {
+  document.querySelectorAll('#densitySeg button').forEach(b =>
+    b.classList.toggle('on', b.dataset.density === S.density));
+  document.querySelectorAll('#motionSeg button').forEach(b =>
+    b.classList.toggle('on', b.dataset.motion === S.motion));
 }
 
 /* 语言切换的动态 UI 重渲染（静态部分由 I18N.hydrateStatic 负责；boot 期间动态渲染稍后按当前语言进行） */
@@ -3390,6 +3510,8 @@ function updateLabels() {
 }
 
 function syncControls() {
+  applyPrefs();      // R12-PREFS：密度/动效档位保持落在 <html> 上（含 adopt / 语言切换路径）
+  syncPrefsSeg();
   document.querySelectorAll('.sl').forEach(sl => {
     const k = sl.dataset.k;
     const input = sl.querySelector('input');
@@ -3478,6 +3600,12 @@ function bindUI() {
     if (!b) return;
     setLangUI(b.dataset.lang);
   });
+
+  // R12-PREFS：密度与动效 segment
+  document.querySelectorAll('#densitySeg button').forEach(b =>
+    b.addEventListener('click', () => setPrefsUI('density', b.dataset.density)));
+  document.querySelectorAll('#motionSeg button').forEach(b =>
+    b.addEventListener('click', () => setPrefsUI('motion', b.dataset.motion)));
 
   const ms = document.getElementById('modeSeg');
   if (ms) ms.addEventListener('click', e => {
@@ -4492,6 +4620,7 @@ function boot() {
 
   loadState();                       // ① 先读回上次保存的状态（URL hash 优先，其次 localStorage）
   I18N.init(S.lang);                 // R12：语言解析（?lang= > 存档 lang > 默认 zh-CN），静态文案随之水合
+  applyPrefs();                      // R12-PREFS：密度/动效档位落到 <html>（首屏渲染前生效）
   const urlView = readViewFromURL(); // ?view= 白名单路由（M4c）：合法则覆盖存档视图，非法忽略
   if (urlView) S.view = urlView;
   bindViewRouting();                 // popstate 回退/前进 + 「复制视图链接」按钮
@@ -4571,6 +4700,11 @@ window.__glass = {
     note: noteRemoteState,          // 直接走一遍「收到远端变更」的处理（测试模拟 BC 消息）
     adopt: () => adoptRemoteState(),
     keep: keepRemoteState,
+  },
+  // R12-PREFS：密度与动效偏好（测试/宿主钩子）
+  prefs: {
+    set: setPrefsUI,
+    get: () => ({ density: S.density, motion: S.motion }),
   },
   get data() { return JSON.parse(JSON.stringify(DATA)); },
   get state() {

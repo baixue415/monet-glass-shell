@@ -924,6 +924,52 @@ function eq(actual, expected, name) {
     ok(dH.lang === 'zh-CN' && dH.exportBtn === '导出覆盖包', 'R12：命令切回中文生效');
     await fresh();
 
+    /* ---------- R12-PREFS：密度与动效偏好面板 ---------- */
+    console.log('\n[14h] R12 偏好面板');
+    await fresh();
+    // A. 密度 segment 三档：data-density + --m-density + Kit 控件高缩放 + 44px 不变 + toast
+    const probeH = () => cdp.eval(`(() => { const cs = getComputedStyle(document.documentElement); const btn = document.createElement('button'); btn.className = 'm-btn'; document.body.appendChild(btn); const h = Math.round(btn.getBoundingClientRect().height * 10) / 10; btn.remove(); return { d: cs.getPropertyValue('--m-density').trim(), attr: document.documentElement.dataset.density || 'normal', h, touch: cs.getPropertyValue('--m-touch-min').trim() }; })()`);
+    const q0 = await probeH();
+    await cdp.eval(`document.querySelector('#densitySeg [data-density="compact"]').click()`);
+    await sleep(300);
+    const q1 = await cdp.eval(`(() => { const cs = getComputedStyle(document.documentElement); const btn = document.createElement('button'); btn.className = 'm-btn'; document.body.appendChild(btn); const t = document.querySelector('.m-toast'); return { d: cs.getPropertyValue('--m-density').trim(), attr: document.documentElement.dataset.density || 'normal', h: Math.round(btn.getBoundingClientRect().height * 10) / 10, touch: cs.getPropertyValue('--m-touch-min').trim(), toast: t && t.querySelector('.m-toast__title')?.textContent }; })()`);
+    await cdp.eval(`document.querySelector('#densitySeg [data-density="spacious"]').click()`);
+    await sleep(300);
+    await cdp.eval(`document.querySelectorAll('body > .m-btn').forEach(b => b.remove()); 'ok'`);
+    const q2 = await cdp.eval(`(() => ({ d: getComputedStyle(document.documentElement).getPropertyValue('--m-density').trim(), attr: document.documentElement.dataset.density }))()`);
+    ok(q0.attr === 'normal' && q1.attr === 'compact' && q2.attr === 'spacious' && q1.d === '0.85' && q2.d === '1.15', 'R12 偏好：密度 segment 三档切换（data-density + --m-density）', JSON.stringify({ p0: q0.attr, p1: q1.attr, p2: q2.attr }));
+    ok(q0.touch === '44px' && q1.touch === '44px', 'R12 偏好：44px 热区不随密度缩放');
+    ok(q0.h === 34 && q1.h < q0.h && q1.h >= 28, 'R12 偏好：Kit 控件高随密度缩放（dlg 按钮 34 → 更矮）', JSON.stringify({ normal: q0.h, compact: q1.h }));
+    ok((q1.toast || '').indexOf('界面密度 · 紧凑') === 0, 'R12 偏好：密度切换出 toast', q1.toast);
+    // B. 存档持久化：紧凑 → 刷新仍紧凑
+    await reload();
+    const pB = await cdp.eval(`(() => ({ attr: document.documentElement.dataset.density || 'normal', ls: JSON.parse(localStorage.getItem('mgs.state.v2') || '{}').density }))()`);
+    ok(pB.attr === 'spacious' && pB.ls === 'spacious', 'R12 偏好：密度写入存档并随刷新恢复（A 段停在宽松档）', JSON.stringify(pB));
+    // C. 动效三态：reduce → Kit 控件过渡停；full → 恢复
+    await cdp.eval(`document.querySelector('#motionSeg [data-motion="reduce"]').click()`);
+    await sleep(250);
+    const pC1 = await cdp.eval(`(() => ({ attr: document.documentElement.dataset.motion, tr: getComputedStyle(document.querySelector('#dlg-confirm .m-btn')).transitionDuration }))()`);
+    await cdp.eval(`document.querySelector('#motionSeg [data-motion="full"]').click()`);
+    await sleep(250);
+    const pC2 = await cdp.eval(`(() => ({ attr: document.documentElement.dataset.motion, tr: getComputedStyle(document.querySelector('#dlg-confirm .m-btn')).transitionDuration }))()`);
+    ok(pC1.attr === 'reduce' && pC1.tr === '0s' && pC2.attr === 'full' && pC2.tr !== '0s', 'R12 偏好：减少动效三态（reduce 停过渡 / full 恢复）', JSON.stringify({ pC1, pC2 }));
+    // D. 非法值回退（存档注入 weird/bogus → 回默认，启动不炸）
+    await cdp.eval(`localStorage.setItem('mgs.state.v2', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('mgs.state.v2') || '{}'), { density: 'weird', motion: 'bogus' })))`);
+    await reload();
+    const pD = await cdp.eval(`(() => ({ attr: document.documentElement.dataset.density || 'normal', motion: document.documentElement.dataset.motion || 'system', n: __glass.state.results.length }))()`);
+    ok(pD.attr === 'normal' && pD.motion === 'system' && pD.n >= 1, 'R12 偏好：非法 density/motion 丢弃回默认，启动不炸', JSON.stringify(pD));
+    // E. 偏好随跨标签同步（rev 广播 → 横幅采用跟随）
+    await fresh();
+    await cdp.eval(`window.__glass.sync.note(__glass.state.rev + 5, Date.now()); localStorage.setItem('mgs.state.v2', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('mgs.state.v2') || '{}'), { rev: __glass.state.rev + 5, savedAt: Date.now(), density: 'spacious' })))`);
+    await sleep(200);
+    await cdp.eval(`document.dispatchEvent(new Event('focus'))`);
+    await sleep(250);
+    await cdp.eval(`document.querySelector('#syncBanner [data-sync-apply]').click()`);
+    await sleep(300);
+    const pE = await cdp.eval(`(() => ({ attr: document.documentElement.dataset.density || 'normal', d: getComputedStyle(document.documentElement).getPropertyValue('--m-density').trim() }))()`);
+    ok(pE.attr === 'spacious' && pE.d === '1.15', 'R12 偏好：跨标签采用跟随密度偏好（rev 广播语义一致）', JSON.stringify(pE));
+    await fresh();
+
     // ================= 13. 全程异常汇总 =================
     console.log('\n[13] 运行期异常');
     ok(errors.length === 0, '全程无未捕获异常 / console.error', errors.slice(0, 5).join(' | '));

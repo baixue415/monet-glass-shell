@@ -235,7 +235,7 @@ body.debug .hint{display:inline-block}
 .shead{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:20px}
 .shead h2{margin:0 0 7px;font-size:22px;font-weight:500}
 .shead p{margin:0;font-size:11.5px;color:var(--fg3);max-width:640px}
-.shead-act{display:flex;gap:8px;flex:none}
+.shead-act{display:flex;gap:8px;flex:none;flex-wrap:wrap}
 .btn{
   height:30px;padding:0 12px;border-radius:8px;font-size:11.5px;
   background:color-mix(in srgb, var(--fg) 6%, transparent);border:1px solid var(--line);
@@ -636,3 +636,30 @@ body.light .pack.on .dot{background:var(--primary)}
 .help-list li{display:flex;gap:12px;align-items:baseline;padding:6px 2px;border-bottom:1px solid var(--line)}
 .help-list li:last-child{border-bottom:0}
 .help-list kbd{flex:none;min-width:88px;text-align:center}
+
+
+/* ---------- R12-PREFS：界面密度（kit 0.5.0 令牌层已覆盖 Kit 组件；此处为壳自有区块） ---------- */
+html[data-density="compact"] .sbody{padding:26px 30px}
+html[data-density="compact"] .shead{margin-bottom:14px;gap:14px}
+html[data-density="compact"] .cols{gap:28px}
+html[data-density="compact"] .col-left{gap:12px}
+html[data-density="compact"] .col-left section h3{margin-bottom:8px}
+html[data-density="compact"] .sl{margin-bottom:8px}
+html[data-density="compact"] .sl-h{margin-bottom:6px}
+html[data-density="compact"] .pack{padding:6px 8px;gap:7px}
+html[data-density="compact"] .pcard{padding:10px}
+html[data-density="spacious"] .sbody{padding:44px 50px}
+html[data-density="spacious"] .shead{margin-bottom:26px}
+html[data-density="spacious"] .cols{gap:50px}
+html[data-density="spacious"] .col-left{gap:22px}
+html[data-density="spacious"] .col-left section h3{margin-bottom:14px}
+html[data-density="spacious"] .sl{margin-bottom:16px}
+html[data-density="spacious"] .pack{padding:10px 12px}
+html[data-density="spacious"] .pcard{padding:18px}
+
+/* ---------- R12-PREFS：高对比偏好（outline-variant 强化到 outline；--line 分模式强化） ---------- */
+@media (prefers-contrast: more) {
+  body{--md-sys-color-outline-variant:var(--md-sys-color-outline)}
+  body:not(.light){--line:rgba(255,255,255,.35)}
+  body.light{--line:rgba(0,0,0,.4)}
+}
